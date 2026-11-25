@@ -574,9 +574,9 @@ async function runNativeSource(
               });
           } else if (options.byok) {
             const byokRuntime =
-              choice === "local-models"
-                ? (options.byok.runtime ?? "claude")
-                : choice;
+              choice === "claude" || choice === "codex" || choice === "pi"
+                ? choice
+                : (options.byok.runtime ?? "claude");
             runtimeOutcome = await prepareByokRuntime(
               { ...options.byok, runtime: byokRuntime },
               {

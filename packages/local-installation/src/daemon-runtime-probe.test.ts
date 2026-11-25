@@ -375,4 +375,101 @@ echo '{"type":"control_response","response":{"subtype":"success","request_id":"l
       expect(outcome).toMatchObject({ code: 0, state: "ready" });
     },
   );
+
+  it("recommends and reuses already-authenticated MiMo Code and Kimi Code without invoking localmodels", async () => {
+    const mockObservations: DaemonRuntimeObservation[] = [
+      {
+        type: "codex",
+        status: "not_installed",
+        installed: false,
+        authenticated: false,
+      },
+      {
+        type: "claude",
+        status: "not_installed",
+        installed: false,
+        authenticated: false,
+      },
+      {
+        type: "pi",
+        status: "not_installed",
+        installed: false,
+        authenticated: false,
+      },
+      {
+        type: "mimocode",
+        status: "ready",
+        installed: true,
+        authenticated: true,
+        version: "0.2.0",
+        executable: "/Users/me/.mimocode/bin/mimo",
+      },
+      {
+        type: "kimicode",
+        status: "authentication_required",
+        installed: true,
+        authenticated: false,
+        version: "2.7.3",
+        executable: "/Users/me/.kimi-code/bin/kimi",
+      },
+    ];
+    expect(recommendRuntimeFromDaemon(mockObservations)).toBe("mimocode");
+
+    const setupReport = await inspectSetup({
+      home: "/tmp/linger-home",
+      probeRuntimes: vi.fn(async () => mockObservations),
+      localmodels: vi.fn(async () => ({
+        code: 0,
+        stdout: JSON.stringify({
+          schema: "localmodels.setup-report/v1",
+          facts: {
+            platform: process.platform,
+            arch: process.arch,
+            ram: { total_bytes: 16 * 1024 ** 3 },
+            disk: { free_bytes: 100 * 1024 ** 3 },
+            gpus: [],
+          },
+          stack: {
+            available: false,
+            state: "unavailable",
+            reasons: [{ code: "ram-insufficient", message: "too small" }],
+            plan: null,
+          },
+        }),
+        stderr: "",
+      })),
+    });
+    expect(setupReport.recommendation).toBe("mimocode");
+    expect(
+      setupReport.runtimes.find((r) => r.choice === "mimocode"),
+    ).toMatchObject({
+      installed: true,
+      auth: "authenticated",
+      status: "ready",
+    });
+    expect(
+      setupReport.runtimes.find((r) => r.choice === "kimicode"),
+    ).toMatchObject({
+      installed: true,
+      auth: "unauthenticated",
+      status: "authentication_required",
+    });
+
+    const localmodelsSpy = vi.fn();
+    const outcome = await prepareRuntime(
+      "mimocode",
+      {
+        home: "/tmp/linger-home",
+        reuseInstalled: true,
+        signal: new AbortController().signal,
+        onEvent: vi.fn(),
+      },
+      {
+        probeRuntimes: vi.fn(async () => mockObservations),
+        localmodels: localmodelsSpy,
+      },
+    );
+    expect(outcome).toMatchObject({ code: 0, state: "ready" });
+    expect(localmodelsSpy).not.toHaveBeenCalled();
+  });
 });

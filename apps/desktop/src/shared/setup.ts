@@ -152,7 +152,7 @@ export type SetupLocalStep =
 // in a terminal; Claude Code's page shows a code to paste back
 // (acceptsCode). failed carries why the last attempt ended.
 export interface SetupRuntimeSignIn {
-  readonly runtime: "codex" | "claude" | "pi";
+  readonly runtime: "codex" | "claude" | "pi" | "mimocode" | "kimicode";
   readonly state:
     | "required"
     | "starting"
@@ -235,6 +235,8 @@ export type SetupLocalRuntime =
   | "codex"
   | "claude"
   | "pi"
+  | "mimocode"
+  | "kimicode"
   | "local";
 
 // Provider keys typed on the page: a key replaces the saved one, ""

@@ -2849,6 +2849,8 @@
         codex: "Codex",
         claude: "Claude Code",
         pi: "Pi",
+        mimocode: "MiMo Code",
+        kimicode: "Kimi Code",
       };
       // The installing steps, as the main process reports them; it says
       // which of them this installation shows.
@@ -2941,7 +2943,12 @@
         const pick = models.state === "checked" && models.recommendation;
         if (pick === "local-models" && models.eligible && models.model)
           return { source: "local", runtime: "pi", localModel: true };
-        if (pick === "codex" || pick === "claude")
+        if (
+          pick === "codex" ||
+          pick === "claude" ||
+          pick === "mimocode" ||
+          pick === "kimicode"
+        )
           return { source: "subscription", runtime: pick, localModel: false };
         return {
           source: "subscription",

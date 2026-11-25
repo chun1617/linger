@@ -11,7 +11,13 @@ import {
 import { DEFAULT_GPU_SHARING } from "./setup-selection.js";
 import { windowsPrivateRefusal } from "./windows-private.js";
 
-export type SetupChoice = "local-models" | "codex" | "claude" | "pi";
+export type SetupChoice =
+  | "local-models"
+  | "codex"
+  | "claude"
+  | "pi"
+  | "mimocode"
+  | "kimicode";
 export type RuntimeChoice = Exclude<SetupChoice, "local-models">;
 /**
  * Runtime and model source are separate: local models also run behind a
@@ -226,6 +232,8 @@ export const setupChoices: readonly SetupChoice[] = [
   "codex",
   "claude",
   "pi",
+  "mimocode",
+  "kimicode",
 ];
 /**
  * Combines local-model hardware evaluation from `localmodels setup inspect`
@@ -286,7 +294,7 @@ export async function inspectSetup(
         ...(options.onEvent ? { onEvent: options.onEvent } : {}),
       }),
       probeRuntimes({
-        runtimes: ["codex", "claude", "pi"],
+        runtimes: ["codex", "claude", "pi", "mimocode", "kimicode"],
         env: probeEnv,
         daemonExecutable: options.daemonExecutable,
         platform: options.platform,
@@ -493,28 +501,30 @@ export async function inspectSetup(
     // model eligibility. Fall back to upstream harness rows only when no daemon
     // binary is available (e.g., bare dev environments or unit mocks).
     const reportedRuntimes: SetupReport["runtimes"] = daemonObservations
-      ? (["codex", "claude", "pi"] as const).map((choice) => {
-          const obs = daemonObservations.find((item) => item.type === choice);
-          const status: DaemonRuntimeStatus = obs?.status ?? "not_installed";
-          const installed = obs?.installed ?? false;
-          const auth =
-            status === "ready"
-              ? ("authenticated" as const)
-              : status === "error"
-                ? ("unknown" as const)
-                : ("unauthenticated" as const);
-          return {
-            choice,
-            installed,
-            auth,
-            status,
-            ...(obs?.version ? { version: obs.version } : {}),
-            ...(obs?.requiredVersion
-              ? { requiredVersion: obs.requiredVersion }
-              : {}),
-            estimate: estimate(upstreamEstimates.get(choice)),
-          };
-        })
+      ? (["codex", "claude", "pi", "mimocode", "kimicode"] as const).map(
+          (choice) => {
+            const obs = daemonObservations.find((item) => item.type === choice);
+            const status: DaemonRuntimeStatus = obs?.status ?? "not_installed";
+            const installed = obs?.installed ?? false;
+            const auth =
+              status === "ready"
+                ? ("authenticated" as const)
+                : status === "error"
+                  ? ("unknown" as const)
+                  : ("unauthenticated" as const);
+            return {
+              choice,
+              installed,
+              auth,
+              status,
+              ...(obs?.version ? { version: obs.version } : {}),
+              ...(obs?.requiredVersion
+                ? { requiredVersion: obs.requiredVersion }
+                : {}),
+              estimate: estimate(upstreamEstimates.get(choice)),
+            };
+          },
+        )
       : upstreamRuntimes.map((row) => ({
           choice: row.runtime,
           installed: row.installed,

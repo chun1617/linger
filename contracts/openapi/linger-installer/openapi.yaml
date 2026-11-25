@@ -869,7 +869,7 @@ components:
           description: Explicitly review an updated plan on the previously selected GPU; approval requires a separate request.
         preparation:
           type: string
-          enum: [codex, claude, pi]
+          enum: [codex, claude, pi, mimocode, kimicode]
           description: Prepare a dependency without starting product services.
         runtimeModel:
           $ref: "#/components/schemas/ModelConfiguration"
@@ -1092,14 +1092,14 @@ components:
           properties:
             runtime:
               type: string
-              enum: [codex, claude, pi]
+              enum: [codex, claude, pi, mimocode, kimicode]
             loginCommand: *a1
             loginInstructions: *a1
         setupChoice:
           $ref: "#/components/schemas/SetupChoice"
         preparation:
           type: string
-          enum: [codex, claude, pi]
+          enum: [codex, claude, pi, mimocode, kimicode]
         id: *a1
         instance: *a1
         state:
@@ -1230,7 +1230,7 @@ components:
 
     SetupChoice:
       type: string
-      enum: [local-models, codex, claude, pi]
+      enum: [local-models, codex, claude, pi, mimocode, kimicode]
     InstanceRuntime:
       type: object
       additionalProperties: false
@@ -1494,6 +1494,8 @@ components:
                   - codex
                   - claude
                   - pi
+                  - mimocode
+                  - kimicode
               installed:
                 type: boolean
               auth:

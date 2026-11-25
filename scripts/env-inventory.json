@@ -78,9 +78,14 @@
         "LINGER_COMPUTER_SERVICE_COMMAND",
         "LINGER_DAEMON_LAUNCH_NONCE",
         "LINGER_GO_LOCAL_DAEMON_PATH",
+        "LINGER_KIMICODE_PATH",
+        "LINGER_MIMOCODE_PATH",
         "LINGER_PI_PATH",
         "LINGER_PI_SESSION_ROOT",
         "LINGER_WEB_URL",
+        "MIMO_API_KEY",
+        "MIMOCODE_AUTH_CONTENT",
+        "MIMOCODE_DISABLE_CLAUDE_CODE",
         "TEAMHUB_AGENT_ID",
         "TEAMHUB_CONFIG",
         "TEAMHUB_PROFILE",
@@ -92,7 +97,9 @@
         "TEAMHUB_TOKEN_FILE",
         "TEAMHUB_URL",
         "WAYLAND_DISPLAY",
-        "WSL_DISTRO_NAME"
+        "WSL_DISTRO_NAME",
+        "XDG_DATA_HOME",
+        "XIAOMI_API_KEY"
       ]
     },
     "desktop": {

@@ -502,7 +502,7 @@ export interface components {
        * @description Prepare a dependency without starting product services.
        * @enum {string}
        */
-      preparation?: "codex" | "claude" | "pi";
+      preparation?: "codex" | "claude" | "pi" | "mimocode" | "kimicode";
       runtimeModel?: components["schemas"]["ModelConfiguration"];
       byok?: components["schemas"]["ByokConfiguration"];
       /** @default default */
@@ -615,13 +615,13 @@ export interface components {
       runtime?: components["schemas"]["InstanceRuntime"];
       runtimeAuth?: {
         /** @enum {string} */
-        runtime: "codex" | "claude" | "pi";
+        runtime: "codex" | "claude" | "pi" | "mimocode" | "kimicode";
         loginCommand: string;
         loginInstructions?: string;
       };
       setupChoice?: components["schemas"]["SetupChoice"];
       /** @enum {string} */
-      preparation?: "codex" | "claude" | "pi";
+      preparation?: "codex" | "claude" | "pi" | "mimocode" | "kimicode";
       id: string;
       instance: string;
       state: components["schemas"]["JobState"];
@@ -685,7 +685,13 @@ export interface components {
       ok: true;
     };
     /** @enum {string} */
-    SetupChoice: "local-models" | "codex" | "claude" | "pi";
+    SetupChoice:
+      | "local-models"
+      | "codex"
+      | "claude"
+      | "pi"
+      | "mimocode"
+      | "kimicode";
     InstanceRuntime: {
       setupChoice?: components["schemas"]["SetupChoice"];
       /** @description Absolute paths only, never credentials. LINGER_CODEX_PATH, LINGER_CLAUDE_PATH and LINGER_PI_PATH name the executable; CODEX_HOME, CLAUDE_CONFIG_DIR and PI_CODING_AGENT_DIR its profile when it is not the user's default. LINGER_LOCALMODELS_PYTHON, LINGER_LOCALMODELS_MODULE_DIR, LINGER_LOCALMODELS_STATE and LINGER_LOCALMODELS_BASE_DIR, all four or none, name the localmodels tool the Computer runs for its model library. */
@@ -777,7 +783,7 @@ export interface components {
       };
       runtimes: {
         /** @enum {string} */
-        choice: "codex" | "claude" | "pi";
+        choice: "codex" | "claude" | "pi" | "mimocode" | "kimicode";
         installed: boolean;
         /** @enum {string} */
         auth: "unknown" | "authenticated" | "unauthenticated";

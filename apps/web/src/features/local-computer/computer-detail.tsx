@@ -718,11 +718,7 @@ function AppRow({
         })}
         mark={
           <RowMark dashed>
-            <Icon
-              className="text-muted-foreground opacity-60"
-              icon={appIcons[app]}
-              size={20}
-            />
+            <AppBrandIcon active={false} app={app} size={20} />
           </RowMark>
         }
         subtitle={t(computersMessages.needsNewerLinger)}
@@ -789,7 +785,11 @@ function AppRow({
       mark={
         <>
           <RowMark>
-            <AppBrandIcon active={online && status === "ready"} app={app} size={20} />
+            <AppBrandIcon
+              active={online && status === "ready"}
+              app={app}
+              size={20}
+            />
           </RowMark>
           {online && status !== "ready" ? <MarkDot tone="warning" /> : null}
         </>

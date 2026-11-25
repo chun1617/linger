@@ -56,7 +56,7 @@ func runProbeRuntimes(ctx context.Context, args []string, environment map[string
 	flags.SetOutput(io.Discard)
 	var asJSON bool
 	var runtimes repeatedStringFlag
-	var codexPath, claudePath, piPath, antigravityPath string
+	var codexPath, claudePath, piPath, antigravityPath, mimocodePath, kimicodePath string
 	var timeoutMs int
 	flags.BoolVar(&asJSON, "json", true, "emit JSON output")
 	flags.Var(&runtimes, "runtime", "runtime type to probe (repeatable)")
@@ -64,6 +64,8 @@ func runProbeRuntimes(ctx context.Context, args []string, environment map[string
 	flags.StringVar(&claudePath, "claude-path", "", "explicit claude executable path")
 	flags.StringVar(&piPath, "pi-path", "", "explicit pi executable path")
 	flags.StringVar(&antigravityPath, "antigravity-path", "", "explicit antigravity executable path")
+	flags.StringVar(&mimocodePath, "mimocode-path", "", "explicit mimocode executable path")
+	flags.StringVar(&kimicodePath, "kimicode-path", "", "explicit kimicode executable path")
 	flags.IntVar(&timeoutMs, "timeout-ms", 0, "per-stage probe timeout in milliseconds")
 	if err := flags.Parse(args); err != nil {
 		return fmt.Errorf("invalid probe-runtimes arguments: %w", err)
@@ -79,7 +81,7 @@ func runProbeRuntimes(ctx context.Context, args []string, environment map[string
 	}
 	selected := []string(runtimes)
 	if len(selected) == 0 {
-		selected = []string{"codex", "claude", "pi"}
+		selected = []string{"codex", "claude", "pi", "mimocode", "kimicode"}
 	}
 
 	options, err := computerconfig.RuntimeDiscoveryOptions(computerconfig.RuntimeDiscoveryRequest{
@@ -88,6 +90,8 @@ func runProbeRuntimes(ctx context.Context, args []string, environment map[string
 			"claude":      claudePath,
 			"pi":          piPath,
 			"antigravity": antigravityPath,
+			"mimocode":    mimocodePath,
+			"kimicode":    kimicodePath,
 		},
 		Environment:          environment,
 		Runtimes:             selected,

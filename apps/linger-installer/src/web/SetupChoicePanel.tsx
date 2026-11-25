@@ -42,6 +42,13 @@ export function SetupChoicePanel({
 }) {
   const [byok, setByok] = useState<ByokDraft>(emptyByokDraft);
   const isByok = choice === "byok";
+  const runtimeChoiceLabels = {
+    codex: "Codex",
+    claude: "Claude Code",
+    pi: "Pi",
+    mimocode: "MiMo Code",
+    kimicode: "Kimi Code",
+  } as const;
   const selected =
     choice === "local-models"
       ? report.localModels.estimate
@@ -53,7 +60,7 @@ export function SetupChoicePanel({
     : choice === "local-models"
       ? report.localModels.estimate.model || "Local models"
       : choice
-        ? { codex: "Codex", claude: "Claude Code", pi: "Pi" }[choice]
+        ? runtimeChoiceLabels[choice]
         : "";
   const byokIncomplete =
     isByok && (!byok.modelId.trim() || Boolean(byokAddressProblem(byok)));
@@ -126,13 +133,7 @@ export function SetupChoicePanel({
                     onChange={() => onChange(option)}
                   />
                   <span>
-                    <strong>
-                      {
-                        { codex: "Codex", claude: "Claude Code", pi: "Pi" }[
-                          option
-                        ]
-                      }
-                    </strong>
+                    <strong>{runtimeChoiceLabels[option]}</strong>
                     {report.recommendation === option ? " · Recommended" : ""}
                     <small>
                       {runtime?.installed

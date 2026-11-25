@@ -121,6 +121,8 @@ const RUNTIME_PATHS = {
   codex: "LINGER_CODEX_PATH",
   claude: "LINGER_CLAUDE_PATH",
   pi: "LINGER_PI_PATH",
+  mimocode: "LINGER_MIMOCODE_PATH",
+  kimicode: "LINGER_KIMICODE_PATH",
 } as const;
 
 // The daemon's environment: the app's, with the runtime the local server's

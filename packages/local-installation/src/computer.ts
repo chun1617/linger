@@ -91,6 +91,8 @@ async function environment(instance: Instance): Promise<NodeJS.ProcessEnv> {
     "LINGER_CODEX_PATH",
     "LINGER_CLAUDE_PATH",
     "LINGER_PI_PATH",
+    "LINGER_MIMOCODE_PATH",
+    "LINGER_KIMICODE_PATH",
     "CODEX_HOME",
     "CLAUDE_CONFIG_DIR",
     "PI_CODING_AGENT_DIR",
@@ -277,7 +279,9 @@ async function bindManagedRuntime(
     managed.CODEX_HOME ||
     managed.LINGER_CODEX_PATH ||
     managed.LINGER_CLAUDE_PATH ||
-    managed.LINGER_PI_PATH,
+    managed.LINGER_PI_PATH ||
+    managed.LINGER_MIMOCODE_PATH ||
+    managed.LINGER_KIMICODE_PATH,
   );
   if (!runtime && !localModels) return;
   const contents = await readPrivate(instance.computerConfig);

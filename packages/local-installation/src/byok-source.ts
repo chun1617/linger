@@ -36,7 +36,7 @@ export interface ByokEndpoint {
 export interface ByokConfiguration extends ByokEndpoint {
   modelId: string;
   contextWindow?: number;
-  runtime?: NativeRuntime;
+  runtime?: "claude" | "codex" | "pi";
 }
 
 export interface ByokCheckOutcome {

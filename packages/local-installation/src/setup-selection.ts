@@ -9,7 +9,11 @@ import type { SetupChoice } from "./setup-plan.js";
 export function validateSetupChoice(
   value: unknown,
 ): asserts value is SetupChoice {
-  if (!["local-models", "codex", "claude", "pi"].includes(value as string))
+  if (
+    !["local-models", "codex", "claude", "pi", "mimocode", "kimicode"].includes(
+      value as string,
+    )
+  )
     throw new Error("Invalid setup choice");
 }
 export async function readSetupChoice(

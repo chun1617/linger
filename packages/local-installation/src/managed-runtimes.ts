@@ -14,7 +14,13 @@ import {
   type DaemonRuntimeStatus,
 } from "./daemon-runtime-probe.js";
 
-export type NativeRuntime = "codex" | "claude" | "pi";
+export type NativeRuntime = "codex" | "claude" | "pi" | "mimocode" | "kimicode";
+
+function isDaemonOnlyRuntime(
+  runtime: NativeRuntime,
+): runtime is "mimocode" | "kimicode" {
+  return runtime === "mimocode" || runtime === "kimicode";
+}
 export type RuntimePreparationOptions = Omit<PreparationOptions, "dependency">;
 export interface RuntimeDependencies {
   run?: typeof runProcess;
@@ -212,6 +218,16 @@ function defaultLoginCommands(
   if (runtime === "claude") {
     return {
       loginCommand: { executable, args: ["auth", "login"], env: {} },
+    };
+  }
+  if (runtime === "kimicode") {
+    return {
+      loginCommand: { executable, args: ["login"], env: {} },
+    };
+  }
+  if (runtime === "mimocode") {
+    return {
+      loginCommand: { executable, args: [], env: {} },
     };
   }
   return { loginCommand: null };
@@ -421,10 +437,22 @@ export async function inspectRuntimeDescriptors(
 export async function inspectSelectedRuntimeDescriptors(
   home: string,
   instanceRoot: string,
-  dependencies: Pick<RuntimeDependencies, "localmodels"> = {},
+  dependencies: Pick<
+    RuntimeDependencies,
+    "localmodels" | "probeRuntimes" | "daemonExecutable"
+  > = {},
 ): Promise<RuntimeDescriptor[]> {
   const choice = await readSetupChoice({ root: instanceRoot });
   if (!choice || choice === "local-models") return [];
+  if (isDaemonOnlyRuntime(choice)) {
+    const probe = dependencies.probeRuntimes ?? probeRuntimesWithDaemon;
+    const observations = await probe({
+      runtimes: [choice],
+      daemonExecutable: dependencies.daemonExecutable,
+    });
+    const obs = observations?.find((item) => item.type === choice);
+    return obs ? [descriptorFromDaemonObservation(choice, obs)] : [];
+  }
   const rows = await inspectRuntimeDescriptors(
     home,
     { runtime: choice },
@@ -608,6 +636,30 @@ export async function inspectRuntime(
   options: Omit<RuntimePreparationOptions, "onEvent">,
   dependencies: RuntimeDependencies = {},
 ): Promise<RuntimeInspection> {
+  if (isDaemonOnlyRuntime(runtime)) {
+    const probe = dependencies.probeRuntimes ?? probeRuntimesWithDaemon;
+    const observations = await probe({
+      runtimes: [runtime],
+      env: options.env ?? process.env,
+      daemonExecutable: dependencies.daemonExecutable,
+      platform: options.platform,
+      signal: options.signal,
+    });
+    const obs = observations?.find((item) => item.type === runtime);
+    const descriptor: RuntimeDescriptor = obs
+      ? descriptorFromDaemonObservation(runtime, obs)
+      : {
+          runtime,
+          executable: null,
+          argvPrefix: [],
+          installed: false,
+          authenticated: false,
+          authMode: null,
+          status: "not_installed",
+          loginCommand: null,
+        };
+    return inspectionFromDescriptor(runtime, descriptor, options.platform);
+  }
   let row: RuntimeDescriptor | undefined;
   try {
     const rows = await inspectRuntimeDescriptors(
@@ -691,6 +743,23 @@ export async function prepareRuntime(
       }
     } catch (error) {
       if (options.signal.aborted) throw error;
+    }
+  }
+  if (!state && isDaemonOnlyRuntime(runtime)) {
+    const existing = await inspectRuntime(runtime, options, dependencies);
+    if (existing.installed) {
+      options.onEvent({
+        kind: "log",
+        stage: "runtime",
+        message: `Reusing the installed ${runtime} runtime.\n`,
+      });
+      state = existing;
+    } else {
+      return {
+        code: 1,
+        state: "failed",
+        message: `${runtime} is not installed on this computer. Install it from Settings > Computers > Harness.`,
+      };
     }
   }
   if (!state) {

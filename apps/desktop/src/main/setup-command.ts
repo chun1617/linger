@@ -62,7 +62,15 @@ const setupCommand = z.discriminatedUnion("op", [
     .object({
       op: z.literal("local.start"),
       runtime: z
-        .enum(["recommended", "codex", "claude", "pi", "local"])
+        .enum([
+          "recommended",
+          "codex",
+          "claude",
+          "pi",
+          "mimocode",
+          "kimicode",
+          "local",
+        ])
         .optional(),
       byok: byokConfig.optional(),
       keys: z
@@ -106,7 +114,7 @@ const setupCommand = z.discriminatedUnion("op", [
   z
     .object({
       op: z.literal("local.signin.switch"),
-      runtime: z.enum(["codex", "claude", "pi"]),
+      runtime: z.enum(["codex", "claude", "pi", "mimocode", "kimicode"]),
     })
     .strict(),
   z

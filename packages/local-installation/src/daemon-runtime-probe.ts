@@ -2,8 +2,19 @@ import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import { runProcess } from "./process.js";
 
-export type DaemonProbeRuntimeKind = "codex" | "claude" | "pi" | "antigravity";
-export type SetupRuntimeKind = "codex" | "claude" | "pi";
+export type DaemonProbeRuntimeKind =
+  | "codex"
+  | "claude"
+  | "pi"
+  | "antigravity"
+  | "mimocode"
+  | "kimicode";
+export type SetupRuntimeKind =
+  | "codex"
+  | "claude"
+  | "pi"
+  | "mimocode"
+  | "kimicode";
 export type DaemonRuntimeStatus =
   | "ready"
   | "authentication_required"
@@ -21,6 +32,8 @@ export const RUNTIME_PREFERENCE_ORDER: readonly SetupRuntimeKind[] = [
   "claude",
   "codex",
   "pi",
+  "mimocode",
+  "kimicode",
 ];
 
 export interface DaemonRuntimeObservation {
@@ -50,6 +63,8 @@ const VALID_RUNTIME_TYPES = new Set<DaemonProbeRuntimeKind>([
   "claude",
   "pi",
   "antigravity",
+  "mimocode",
+  "kimicode",
 ]);
 
 const VALID_STATUSES = new Set<DaemonRuntimeStatus>([
@@ -218,6 +233,8 @@ export async function probeRuntimesWithDaemon(
     ["claude", "--claude-path"],
     ["pi", "--pi-path"],
     ["antigravity", "--antigravity-path"],
+    ["mimocode", "--mimocode-path"],
+    ["kimicode", "--kimicode-path"],
   ];
   for (const [kind, flag] of pathFlags) {
     const configured = options.configuredPaths?.[kind]?.trim();

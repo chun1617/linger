@@ -548,6 +548,8 @@ async function daemonEnv(
     "LINGER_CODEX_PATH",
     "LINGER_CLAUDE_PATH",
     "LINGER_PI_PATH",
+    "LINGER_MIMOCODE_PATH",
+    "LINGER_KIMICODE_PATH",
   ]) {
     const value = process.env[name];
     if (value) env[name] = value;

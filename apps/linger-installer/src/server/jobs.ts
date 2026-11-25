@@ -512,11 +512,18 @@ export class JobManager {
         }
         if (
           details.code === "RUNTIME_AUTH_REQUIRED" &&
-          ["codex", "claude", "pi"].includes(String(details.runtime)) &&
+          ["codex", "claude", "pi", "mimocode", "kimicode"].includes(
+            String(details.runtime),
+          ) &&
           typeof details.loginCommand === "string"
         ) {
           record.job.runtimeAuth = {
-            runtime: details.runtime as "codex" | "claude" | "pi",
+            runtime: details.runtime as
+              | "codex"
+              | "claude"
+              | "pi"
+              | "mimocode"
+              | "kimicode",
             loginCommand: this.redact(record.input, details.loginCommand),
             ...(typeof details.loginInstructions === "string"
               ? {

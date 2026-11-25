@@ -177,7 +177,14 @@ export interface Transfer {
 // What to install, chosen on the setup page; the installer applies it at once.
 export interface LocalServerPlan {
   // "local" runs tasks on an inference model deployed on this computer.
-  readonly runtime: "recommended" | "codex" | "claude" | "pi" | "local";
+  readonly runtime:
+    | "recommended"
+    | "codex"
+    | "claude"
+    | "pi"
+    | "mimocode"
+    | "kimicode"
+    | "local";
   // Optional BYOK configuration mounted onto local Bifrost.
   readonly byok?: SetupByokConfig;
   // Provider keys edited on the page, saved before the installer runs.
@@ -257,7 +264,7 @@ export interface LocalServerLocation {
   readonly error?: string;
 }
 
-export type LocalRuntime = "codex" | "claude" | "pi";
+export type LocalRuntime = "codex" | "claude" | "pi" | "mimocode" | "kimicode";
 
 // The AI runtime's own sign-in, which the installer runs; while the setup
 // page waits for it. No secret passes through here: the person signs in on
@@ -3525,6 +3532,8 @@ const RUNTIME_NAMES: Record<string, string> = {
   codex: "Codex",
   claude: "Claude Code",
   pi: "Pi",
+  mimocode: "MiMo Code",
+  kimicode: "Kimi Code",
 };
 
 const RUNTIME_STATES: Record<string, string> = {
@@ -4259,7 +4268,11 @@ const byokFailure = (out: Record<string, unknown>, fallback: string): string =>
 const setupRuntime = (choice: string | undefined): LocalRuntime | undefined =>
   choice === "local-models"
     ? "pi"
-    : choice === "codex" || choice === "claude" || choice === "pi"
+    : choice === "codex" ||
+        choice === "claude" ||
+        choice === "pi" ||
+        choice === "mimocode" ||
+        choice === "kimicode"
       ? choice
       : undefined;
 

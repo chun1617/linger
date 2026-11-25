@@ -163,7 +163,7 @@ func probeGenericACP(ctx context.Context, spec acpRuntimeSpec, inv Invocation) (
 		return ACPProbe{}, err
 	}
 	exchangeErr := func() error {
-		if err := acpInitialize(ctx, proc.conn); err != nil {
+		if _, err := acpInitialize(ctx, proc.conn); err != nil {
 			return err
 		}
 		raw, err := proc.conn.call(ctx, "session/new", map[string]any{"cwd": workDir, "mcpServers": []any{}})
@@ -378,7 +378,7 @@ func (t *genericACPTurn) exchange(prompt string, servers []any) Outcome {
 	if startedEarly {
 		t.started(spec.ResumeID, started)
 	}
-	if err := acpInitialize(t.runCtx, conn); err != nil {
+	if _, err := acpInitialize(t.runCtx, conn); err != nil {
 		return failed("protocol_incompatible", name+" ACP handshake failed: "+err.Error())
 	}
 	params := map[string]any{"cwd": spec.Dir, "mcpServers": servers}
@@ -393,21 +393,9 @@ func (t *genericACPTurn) exchange(prompt string, servers []any) Outcome {
 	var refused *acpError
 	if resumed && errors.As(err, &refused) {
 		refusal := name + " could not load session " + spec.ResumeID + ": " + err.Error()
-		if !startedEarly || spec.FreshSession == nil {
-			outcome := failed("session_not_found", refusal)
-			outcome.ResumeRefused = true
-			return outcome
-		}
-		spec.FreshSession()
-		if t.profile.Logger != nil {
-			t.profile.Logger.Warn("runtime.session.fresh_start", "provider", t.runtimeSpec.kind, "reason", "session_not_found")
-		}
-		resumed, method = false, "session/new"
-		delete(params, "sessionId")
-		raw, err = conn.call(t.runCtx, method, params)
-		if acpNeedsAuth(err) {
-			return failed("authentication_required", name+" sign-in is required")
-		}
+		outcome := failed("session_not_found", refusal)
+		outcome.ResumeRefused = true
+		return outcome
 	}
 	if err != nil {
 		return failed("", name+" "+method+" failed: "+err.Error())
@@ -428,8 +416,8 @@ func (t *genericACPTurn) exchange(prompt string, servers []any) Outcome {
 		}
 	}
 	effectivePrompt := prompt
-	if !resumed && strings.TrimSpace(spec.AppendPrompt) != "" {
-		effectivePrompt = strings.TrimSpace(spec.AppendPrompt) + "\n\n" + prompt
+	if !resumed && strings.TrimSpace(spec.SystemPrompt) != "" {
+		effectivePrompt = strings.TrimSpace(spec.SystemPrompt) + "\n\n" + prompt
 	}
 	t.mu.Lock()
 	t.prompting = true

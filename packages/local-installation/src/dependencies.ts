@@ -5,12 +5,13 @@ import { privateDirectory } from "./instance.js";
 import type { InstallOutcome, InstallerEvent } from "./events.js";
 import {
   installNativeRuntime,
+  prepareRuntime,
   runtimeFailureCode,
   runtimeVersionFailure,
   type RuntimeDependencies,
 } from "./managed-runtimes.js";
 
-export type Dependency = "codex" | "claude" | "pi";
+export type Dependency = "codex" | "claude" | "pi" | "mimocode" | "kimicode";
 export interface PreparationOptions {
   home: string;
   dependency: Dependency;
@@ -47,6 +48,16 @@ export async function prepareDependencies(
   }
   try {
     emit("running", `Preparing the native ${options.dependency} runtime…`);
+    if (
+      options.dependency === "mimocode" ||
+      options.dependency === "kimicode"
+    ) {
+      return await prepareRuntime(
+        options.dependency,
+        { ...options, reuseInstalled: true },
+        { ...dependencies, run },
+      );
+    }
     return await installNativeRuntime(options.dependency, options, {
       ...dependencies,
       run,

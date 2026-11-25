@@ -229,7 +229,7 @@ it("tells an older Computer to update Linger instead of offering Antigravity", (
       onRemove={vi.fn()}
     />,
   );
-  const apps = screen.getByRole("region", { name: "AI apps" });
+  const apps = screen.getByRole("region", { name: "Harness" });
   expect(apps).toHaveTextContent("Needs a newer Linger");
   // Pi can still be added; Antigravity cannot until Linger is updated.
   expect(screen.getAllByRole("button", { name: "Add" })).toHaveLength(1);

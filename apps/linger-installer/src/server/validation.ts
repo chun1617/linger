@@ -94,7 +94,7 @@ export function validateInput(value: unknown): Input {
     throw new Error("Invalid GPU sharing consent");
   if (
     input.setupChoice !== undefined &&
-    !["local-models", "codex", "claude", "pi"].includes(
+    !["local-models", "codex", "claude", "pi", "mimocode", "kimicode"].includes(
       String(input.setupChoice),
     )
   )
@@ -120,7 +120,9 @@ export function validateInput(value: unknown): Input {
     throw new Error("Review and approval require separate requests");
   if (
     input.preparation !== undefined &&
-    !["codex", "claude", "pi"].includes(String(input.preparation))
+    !["codex", "claude", "pi", "mimocode", "kimicode"].includes(
+      String(input.preparation),
+    )
   )
     throw new Error("Invalid dependency");
   if (
