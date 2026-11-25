@@ -1655,7 +1655,10 @@ export class LocalServerModule implements Module {
     if (
       url &&
       url !== this.#opened &&
-      (this.#signIn.deviceCode || this.#signInMethod === "browser")
+      (this.#signIn.deviceCode ||
+        this.#signInMethod === "browser" ||
+        runtime === "mimocode" ||
+        runtime === "kimicode")
     ) {
       this.#opened = url;
       void this.openSignInPage();
