@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { access, stat } from "node:fs/promises";
+import { access, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import {
   isByokProtocol,
@@ -754,6 +754,17 @@ export async function applyNativeSource(
   },
   dependencies: { localmodels?: typeof runLocalmodels } = {},
 ): Promise<InstallOutcome | undefined> {
+  // Daemon-managed subscription Harnesses (MiMo Code, Kimi Code) manage their
+  // own provider credentials and never route through localmodels/Bifrost.
+  if (
+    mode === "subscription" &&
+    (runtime === "mimocode" || runtime === "kimicode")
+  ) {
+    await rm(path.join(localmodelsStateDirectory(home), "model-source.json"), {
+      force: true,
+    }).catch(() => undefined);
+    return undefined;
+  }
   const result = await applySource(
     home,
     mode,
