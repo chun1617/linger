@@ -632,10 +632,12 @@ home> --stop-local-models` under `ELECTRON_RUN_AS_NODE`, detached, with
   failure and logs the repair guidance; the app still quits, and no unverified
   tool runs. It runs only when `desktop/local-server.json` names an
   installation. The Computer exits with the app, so nothing uses the models
-  until the next launch, whose resume applies the approved plan again even
-  though the services still run, unless the person switched the Computer's
-  model source to a subscription; a BYOK source gets its gateway mounted
-  again instead. A
+  until the next launch, whose resume verifies the pinned tool kit and
+  preserved binding on standby without starting the LLM stack (the Computer
+  Daemon loads the saved library model—including bringing up its gateway via
+  `library load`—on demand on the first message), unless the person switched
+  the Computer's model source to a subscription; a BYOK source gets its
+  gateway mounted again instead. A
   quit for an update or a relaunch, and the `--quit` of setup or the
   uninstaller (which stop the models themselves right after), leave them.
 - `src/main/legacy-migration.ts`: on start, stops a bridge an older version
