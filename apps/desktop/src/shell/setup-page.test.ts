@@ -717,7 +717,7 @@ describe("setup page Quick Install recommendation", () => {
       welcome({ state: "unavailable" }),
       "welcome",
     );
-    expect($("plan-summary").textContent).toBe("Best AI runtime");
+    expect($("plan-summary").textContent).toBe("Best Harness");
     expect($("plan-why").textContent).toBe(
       "Couldn't check this computer for a local model.",
     );
@@ -1687,6 +1687,60 @@ describe("setup page Inkling 2 Mini featured spotlight", () => {
     });
     expect($("local-driver-status").textContent).toContain(
       "NVIDIA driver 621.24 installed. Restart Windows to finish",
+    );
+  });
+
+  it("shows all subscription Harnesses with detected status and lets the user pick MiMo Code or Kimi Code", async () => {
+    const detectedCheck: SetupLocalModelsCheck = {
+      ...small,
+      recommendation: "claude",
+      runtimes: [
+        {
+          runtime: "claude",
+          installed: true,
+          authenticated: true,
+          ready: true,
+        },
+        { runtime: "codex", installed: true, authenticated: true, ready: true },
+        {
+          runtime: "mimocode",
+          installed: true,
+          authenticated: true,
+          ready: true,
+        },
+        {
+          runtime: "kimicode",
+          installed: false,
+          authenticated: false,
+          ready: false,
+        },
+        { runtime: "pi", installed: true, authenticated: true, ready: true },
+      ],
+    };
+    const { run } = await openPage(welcome(detectedCheck), "welcome");
+    $("local-customize").click();
+
+    const harness = (value: string) =>
+      document.querySelector<HTMLButtonElement>(
+        `[data-plan="runtime"] [data-value="${value}"]`,
+      )!;
+    expect(harness("claude").dataset.detected).toBe("true");
+    expect(harness("claude").dataset.recommended).toBe("true");
+    expect(harness("codex").dataset.detected).toBe("true");
+    expect(harness("codex").dataset.recommended).toBe("false");
+    expect(harness("mimocode").dataset.detected).toBe("true");
+    expect(harness("kimicode").dataset.detected).toBe("false");
+    expect($("runtime-sub").textContent).toBe(
+      "Detected: Claude Code, Codex, MiMo Code · Recommended: Claude Code.",
+    );
+
+    harness("mimocode").click();
+    $("local-install").click();
+    await vi.waitFor(() =>
+      expect(run).toHaveBeenCalledWith({
+        op: "local.start",
+        runtime: "mimocode",
+      }),
     );
   });
 });

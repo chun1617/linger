@@ -17,7 +17,7 @@ export const setupMessages = defineMessages("setup", {
   byokTooltip:
     "Bring Your Own Key — Connect your own OpenAI-compatible or Anthropic API endpoint, key, and model through Linger's local Bifrost gateway.",
   localModelToggle: "Run tasks on a local model",
-  aiRuntime: "AI runtime",
+  aiRuntime: "Harness",
   runtimeHint: "Runs your tasks.",
   auto: "Auto",
   appIntegrations: "App integrations (optional)",
@@ -42,7 +42,7 @@ export const setupMessages = defineMessages("setup", {
   checkingComputer: "Checking this computer…",
   findingSetup: "Finding the best setup for this computer",
   recommendedPlan: "Recommended for this computer: {plan}",
-  bestRuntime: "Best AI runtime",
+  bestRuntime: "Best Harness",
   localModelPi: "Local model + Pi",
   cannotCheck: "Couldn't check this computer for a local model.",
   fitsGpu: "fits {gpu}",
@@ -69,7 +69,11 @@ export const setupMessages = defineMessages("setup", {
   localOnHold: "Local model on hold",
   localNotAvailable: "Not available on this computer",
   recommendedRuntime: "Recommended: {runtime}.",
-  subscriptionHint: "Sign in with your ChatGPT or Claude subscription.",
+  detectedAndRecommendedRuntime:
+    "Detected: {detected} · Recommended: {runtime}.",
+  listSep: ", ",
+  subscriptionHint:
+    "Sign in with your Claude Code, Codex, MiMo Code, or Kimi Code account.",
   locationHint:
     "Go back and set the install location to the drive itself (Linger installs into {folder}) or an empty folder directly on the drive.",
 
@@ -224,7 +228,7 @@ export const setupMessages = defineMessages("setup", {
   stepServices: "Setting up AI and local services",
   stepWorkspace: "Setting up your account",
   stepSignIn: "Sign in to {runtime}",
-  stepSignInRuntime: "Sign in to your AI runtime",
+  stepSignInRuntime: "Sign in to your Harness",
   stepConnect: "Connecting this computer",
   stepAgents: "Preparing your agents",
   stepRunning: "{step}…",
@@ -251,6 +255,10 @@ export const setupMessages = defineMessages("setup", {
     "Your agents run on Codex. Authorize it with your ChatGPT account to continue.",
   signInLeadClaude:
     "Your agents run on Claude Code. Authorize it with your Claude account to continue.",
+  signInLeadMimocode:
+    "Your agents run on MiMo Code. Authorize it with your Xiaomi account to continue.",
+  signInLeadKimicode:
+    "Your agents run on Kimi Code. Authorize it with your Kimi account to continue.",
   signInWaiting: "Waiting for authorization in your browser…",
   signInContinues: "Linger continues by itself once you've signed in.",
   deviceCode: "Enter this code on the sign-in page:",
@@ -271,10 +279,10 @@ export const setupMessages = defineMessages("setup", {
   signInEnded:
     "Sign-in stopped before it finished. Retry, or choose another way below.",
   signInUnavailable:
-    "This runtime can't be signed in to from here. Use a different runtime or BYOK.",
+    "This Harness can't be signed in to from here. Use a different Harness or BYOK.",
   authorize: "Authorize",
   retry: "Retry",
-  otherRuntime: "Use a different runtime",
+  otherRuntime: "Use a different Harness",
   byokInstead: "Use BYOK instead",
   continueWithByok: "Continue with BYOK",
   cancel: "Cancel",

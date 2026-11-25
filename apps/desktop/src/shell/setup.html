@@ -1238,6 +1238,10 @@
       .seg button {
         position: relative;
         z-index: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
         min-width: 56px;
         height: 26px;
         padding: 0 10px;
@@ -1253,7 +1257,8 @@
         color: var(--ink);
       }
       /* The localmodels tool's pick for this computer. */
-      .seg button[data-recommended="true"]::after {
+      .seg button[data-recommended="true"]::after,
+      .harness-btn[data-recommended="true"]::after {
         content: "";
         position: absolute;
         top: 4px;
@@ -1262,6 +1267,86 @@
         height: 5px;
         border-radius: 50%;
         background: #d9822b;
+      }
+      .harness-btn[data-recommended="true"]::after {
+        top: 6px;
+        right: 6px;
+      }
+      .choice.harness {
+        flex-wrap: wrap;
+        row-gap: 8px;
+      }
+      .choice.harness .sub {
+        white-space: normal;
+      }
+      .harness-grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .harness-btn {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        height: 32px;
+        padding: 0 10px;
+        border: 1px solid #e6e6e1;
+        border-radius: 9px;
+        background: #fff;
+        color: #52524b;
+        font-size: 12px;
+        font-weight: 500;
+        text-align: left;
+        transition:
+          border-color 140ms ease,
+          background-color 140ms ease,
+          color 140ms ease;
+      }
+      .harness-btn[data-value="recommended"] {
+        grid-column: 1 / -1;
+        justify-content: center;
+      }
+      .harness-btn:hover:not(:disabled) {
+        border-color: #c4c4bc;
+        color: var(--ink);
+      }
+      .harness-btn[aria-checked="true"] {
+        border-color: var(--ink);
+        background: #fff;
+        color: var(--ink);
+        box-shadow: 0 1px 2px rgba(20, 20, 16, 0.08);
+        cursor: default;
+      }
+      .harness-btn[data-detected="true"] {
+        color: var(--ink);
+      }
+      .harness-btn[data-detected="false"]:not([aria-checked="true"]) {
+        color: #8c8b82;
+      }
+      .harness-btn span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .harness-icon {
+        width: 15px;
+        height: 15px;
+        flex: none;
+        object-fit: contain;
+        transition:
+          filter 160ms ease,
+          opacity 160ms ease;
+      }
+      .seg .harness-icon {
+        width: 14px;
+        height: 14px;
+      }
+      [data-detected="false"] .harness-icon {
+        filter: grayscale(1);
+        opacity: 0.38;
       }
       .seg button[aria-checked="true"] {
         color: var(--ink);
@@ -2103,7 +2188,7 @@
                   ></button>
                 </div>
               </div>
-              <div class="choice" id="subscription-row" hidden>
+              <div class="choice harness" id="subscription-row" hidden>
                 <div class="text">
                   <strong data-t="aiRuntime"></strong
                   ><span
@@ -2113,23 +2198,77 @@
                   ></span>
                 </div>
                 <div
-                  class="seg"
+                  class="harness-grid"
                   role="radiogroup"
                   data-t-aria-label="aiRuntime"
                   data-plan="runtime"
                 >
-                  <span class="knob"></span>
                   <button
                     type="button"
                     role="radio"
+                    class="harness-btn"
                     data-value="recommended"
                     data-t="auto"
                   ></button>
-                  <button type="button" role="radio" data-value="codex">
-                    Codex
+                  <button
+                    type="button"
+                    role="radio"
+                    class="harness-btn"
+                    data-value="claude"
+                    data-detected="false"
+                  >
+                    <img
+                      class="harness-icon"
+                      src="/harness-claude.svg"
+                      alt=""
+                      aria-hidden="true"
+                    />
+                    <span>Claude Code</span>
                   </button>
-                  <button type="button" role="radio" data-value="claude">
-                    Claude Code
+                  <button
+                    type="button"
+                    role="radio"
+                    class="harness-btn"
+                    data-value="codex"
+                    data-detected="false"
+                  >
+                    <img
+                      class="harness-icon"
+                      src="/harness-codex.svg"
+                      alt=""
+                      aria-hidden="true"
+                    />
+                    <span>Codex</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    class="harness-btn"
+                    data-value="mimocode"
+                    data-detected="false"
+                  >
+                    <img
+                      class="harness-icon"
+                      src="/harness-mimocode.svg"
+                      alt=""
+                      aria-hidden="true"
+                    />
+                    <span>MiMo Code</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    class="harness-btn"
+                    data-value="kimicode"
+                    data-detected="false"
+                  >
+                    <img
+                      class="harness-icon"
+                      src="/harness-kimicode.svg"
+                      alt=""
+                      aria-hidden="true"
+                    />
+                    <span>Kimi Code</span>
                   </button>
                 </div>
               </div>
@@ -2143,14 +2282,47 @@
                     data-byok="runtime"
                   >
                     <span class="knob"></span>
-                    <button type="button" role="radio" data-value="claude">
-                      Claude Code
+                    <button
+                      type="button"
+                      role="radio"
+                      data-value="claude"
+                      data-detected="false"
+                    >
+                      <img
+                        class="harness-icon"
+                        src="/harness-claude.svg"
+                        alt=""
+                        aria-hidden="true"
+                      />
+                      <span>Claude Code</span>
                     </button>
-                    <button type="button" role="radio" data-value="codex">
-                      Codex
+                    <button
+                      type="button"
+                      role="radio"
+                      data-value="codex"
+                      data-detected="false"
+                    >
+                      <img
+                        class="harness-icon"
+                        src="/harness-codex.svg"
+                        alt=""
+                        aria-hidden="true"
+                      />
+                      <span>Codex</span>
                     </button>
-                    <button type="button" role="radio" data-value="pi">
-                      Pi
+                    <button
+                      type="button"
+                      role="radio"
+                      data-value="pi"
+                      data-detected="false"
+                    >
+                      <img
+                        class="harness-icon"
+                        src="/harness-pi.svg"
+                        alt=""
+                        aria-hidden="true"
+                      />
+                      <span>Pi</span>
                     </button>
                   </div>
                 </div>
@@ -2403,14 +2575,75 @@
                 ></button>
               </div>
               <div class="runtimes" id="runtime-signin-runtimes" hidden>
-                <button class="secondary" data-switch="codex" type="button">
-                  Codex
+                <button
+                  class="secondary"
+                  data-switch="claude"
+                  data-detected="false"
+                  type="button"
+                >
+                  <img
+                    class="harness-icon"
+                    src="/harness-claude.svg"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <span>Claude Code</span>
                 </button>
-                <button class="secondary" data-switch="claude" type="button">
-                  Claude Code
+                <button
+                  class="secondary"
+                  data-switch="codex"
+                  data-detected="false"
+                  type="button"
+                >
+                  <img
+                    class="harness-icon"
+                    src="/harness-codex.svg"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <span>Codex</span>
                 </button>
-                <button class="secondary" data-switch="pi" type="button">
-                  Pi
+                <button
+                  class="secondary"
+                  data-switch="mimocode"
+                  data-detected="false"
+                  type="button"
+                >
+                  <img
+                    class="harness-icon"
+                    src="/harness-mimocode.svg"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <span>MiMo Code</span>
+                </button>
+                <button
+                  class="secondary"
+                  data-switch="kimicode"
+                  data-detected="false"
+                  type="button"
+                >
+                  <img
+                    class="harness-icon"
+                    src="/harness-kimicode.svg"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <span>Kimi Code</span>
+                </button>
+                <button
+                  class="secondary"
+                  data-switch="pi"
+                  data-detected="false"
+                  type="button"
+                >
+                  <img
+                    class="harness-icon"
+                    src="/harness-pi.svg"
+                    alt=""
+                    aria-hidden="true"
+                  />
+                  <span>Pi</span>
                 </button>
               </div>
               <form class="signin-byok" id="runtime-signin-byok" hidden>
@@ -3734,6 +3967,8 @@
         codex: "signInLeadCodex",
         claude: "signInLeadClaude",
         pi: "signInLeadPi",
+        mimocode: "signInLeadMimocode",
+        kimicode: "signInLeadKimicode",
       };
       // The page's own words for why a sign-in ended; the installer's
       // message is the fallback for anything else.
@@ -4304,8 +4539,25 @@
         const subKnown =
           recommended.source === "subscription" &&
           recommended.runtime !== "recommended";
+        const detectedRuntimes = new Set(
+          models.state === "checked" && Array.isArray(models.runtimes)
+            ? models.runtimes
+                .filter((entry) => entry.installed)
+                .map((entry) => entry.runtime)
+            : [],
+        );
+        const detectedSubNames = ["claude", "codex", "mimocode", "kimicode"]
+          .filter((name) => detectedRuntimes.has(name))
+          .map((name) => RUNTIMES[name]);
         $("runtime-sub").textContent = subKnown
-          ? t("recommendedRuntime", { runtime: RUNTIMES[recommended.runtime] })
+          ? detectedSubNames.length > 0
+            ? t("detectedAndRecommendedRuntime", {
+                detected: detectedSubNames.join(t("listSep")),
+                runtime: RUNTIMES[recommended.runtime],
+              })
+            : t("recommendedRuntime", {
+                runtime: RUNTIMES[recommended.runtime],
+              })
           : t("subscriptionHint");
         for (const seg of document.querySelectorAll("[data-plan]"))
           for (const option of seg.querySelectorAll("button")) {
@@ -4332,6 +4584,8 @@
               option.dataset.recommended = String(
                 subKnown && value === recommended.runtime,
               );
+              if (value !== "recommended")
+                option.dataset.detected = String(detectedRuntimes.has(value));
               option.disabled = busy;
             }
           }
@@ -4342,7 +4596,15 @@
             "aria-checked",
             String(byokRuntime === option.dataset.value),
           );
+          option.dataset.detected = String(
+            detectedRuntimes.has(option.dataset.value),
+          );
           option.disabled = busy;
+        }
+        for (const option of document.querySelectorAll("[data-switch]")) {
+          option.dataset.detected = String(
+            detectedRuntimes.has(option.dataset.switch),
+          );
         }
         mainByok.sync(busy);
         requestAnimationFrame(placeKnobs);

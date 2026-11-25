@@ -101,6 +101,7 @@ import type {
   SetupByokEndpoint,
   SetupByokModels,
   SetupByokProtocol,
+  SetupDetectedRuntime,
   SetupReason,
 } from "../shared/setup.js";
 
@@ -162,6 +163,8 @@ export type LocalModelsCheck =
       // The localmodels tool's pick for this computer, which Quick Install
       // installs; the page adds no rule of its own.
       readonly recommendation?: SetupChoice;
+      // Harnesses discovered on this computer during inspect.
+      readonly runtimes?: readonly SetupDetectedRuntime[];
     };
 
 // A download under way: its bytes so far and in all, and the rate when the
@@ -1126,6 +1129,7 @@ export class LocalServerModule implements Module {
     // A failed check prints null; its cause is in the logged stderr.
     const report = JSON.parse(output) as {
       recommendation?: unknown;
+      runtimes?: unknown;
       localModels?: {
         eligible?: unknown;
         state?: unknown;
@@ -1221,6 +1225,40 @@ export class LocalServerModule implements Module {
       (pick !== "local-models" || eligible)
         ? (pick as SetupChoice)
         : undefined;
+    const validRuntimes = new Set<SetupDetectedRuntime["runtime"]>([
+      "codex",
+      "claude",
+      "pi",
+      "mimocode",
+      "kimicode",
+    ]);
+    const runtimes: SetupDetectedRuntime[] = Array.isArray(report.runtimes)
+      ? report.runtimes.flatMap((entry): SetupDetectedRuntime[] => {
+          if (!entry || typeof entry !== "object") return [];
+          const row = entry as {
+            choice?: unknown;
+            installed?: unknown;
+            auth?: unknown;
+            status?: unknown;
+          };
+          if (
+            typeof row.choice !== "string" ||
+            !validRuntimes.has(row.choice as SetupDetectedRuntime["runtime"])
+          )
+            return [];
+          const installed = row.installed === true;
+          const authenticated = row.auth === "authenticated";
+          const ready = row.status === "ready" || (installed && authenticated);
+          return [
+            {
+              runtime: row.choice as SetupDetectedRuntime["runtime"],
+              installed,
+              authenticated,
+              ready,
+            },
+          ];
+        })
+      : [];
     const check: LocalModelsCheck = {
       state: "checked",
       eligible,
@@ -1247,6 +1285,7 @@ export class LocalServerModule implements Module {
         : {}),
       ...(reasons.length ? { reasons } : {}),
       ...(recommendation ? { recommendation } : {}),
+      ...(runtimes.length ? { runtimes } : {}),
     };
     return { check, reasonLog };
   }
