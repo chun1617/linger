@@ -29,7 +29,7 @@ type acpError struct {
 }
 
 func (e *acpError) Error() string {
-	return fmt.Sprintf("Antigravity ACP error %d: %s", e.Code, e.Message)
+	return fmt.Sprintf("ACP error %d: %s", e.Code, e.Message)
 }
 
 // acpFrame is the union of the request, response and notification fields.

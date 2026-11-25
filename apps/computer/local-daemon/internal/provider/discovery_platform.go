@@ -32,7 +32,11 @@ func executableNames(name string) []string {
 func executableDirectories(pathValue string, environment map[string]string) []string {
 	directories := filepath.SplitList(pathValue)
 	if home := environment["HOME"]; home != "" {
-		directories = append(directories, filepath.Join(home, ".local", "bin"))
+		directories = append(directories,
+			filepath.Join(home, ".local", "bin"),
+			filepath.Join(home, ".kimi-code", "bin"),
+			filepath.Join(home, ".mimocode", "bin"),
+		)
 	}
 	if runtime.GOOS == "windows" {
 		if appdata := environment["APPDATA"]; appdata != "" {

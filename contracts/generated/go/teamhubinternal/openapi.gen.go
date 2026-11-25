@@ -445,6 +445,8 @@ const (
 	AgentRuntimeLocalComputerRuntimesAntigravity AgentRuntimeLocalComputerRuntimes = "antigravity"
 	AgentRuntimeLocalComputerRuntimesClaude      AgentRuntimeLocalComputerRuntimes = "claude"
 	AgentRuntimeLocalComputerRuntimesCodex       AgentRuntimeLocalComputerRuntimes = "codex"
+	AgentRuntimeLocalComputerRuntimesKimicode    AgentRuntimeLocalComputerRuntimes = "kimicode"
+	AgentRuntimeLocalComputerRuntimesMimocode    AgentRuntimeLocalComputerRuntimes = "mimocode"
 	AgentRuntimeLocalComputerRuntimesPi          AgentRuntimeLocalComputerRuntimes = "pi"
 )
 
@@ -456,6 +458,10 @@ func (e AgentRuntimeLocalComputerRuntimes) Valid() bool {
 	case AgentRuntimeLocalComputerRuntimesClaude:
 		return true
 	case AgentRuntimeLocalComputerRuntimesCodex:
+		return true
+	case AgentRuntimeLocalComputerRuntimesKimicode:
+		return true
+	case AgentRuntimeLocalComputerRuntimesMimocode:
 		return true
 	case AgentRuntimeLocalComputerRuntimesPi:
 		return true
@@ -709,6 +715,8 @@ const (
 	ConnectAgentRuntimeLocalComputerRequestRuntimesAntigravity ConnectAgentRuntimeLocalComputerRequestRuntimes = "antigravity"
 	ConnectAgentRuntimeLocalComputerRequestRuntimesClaude      ConnectAgentRuntimeLocalComputerRequestRuntimes = "claude"
 	ConnectAgentRuntimeLocalComputerRequestRuntimesCodex       ConnectAgentRuntimeLocalComputerRequestRuntimes = "codex"
+	ConnectAgentRuntimeLocalComputerRequestRuntimesKimicode    ConnectAgentRuntimeLocalComputerRequestRuntimes = "kimicode"
+	ConnectAgentRuntimeLocalComputerRequestRuntimesMimocode    ConnectAgentRuntimeLocalComputerRequestRuntimes = "mimocode"
 	ConnectAgentRuntimeLocalComputerRequestRuntimesPi          ConnectAgentRuntimeLocalComputerRequestRuntimes = "pi"
 )
 
@@ -720,6 +728,10 @@ func (e ConnectAgentRuntimeLocalComputerRequestRuntimes) Valid() bool {
 	case ConnectAgentRuntimeLocalComputerRequestRuntimesClaude:
 		return true
 	case ConnectAgentRuntimeLocalComputerRequestRuntimesCodex:
+		return true
+	case ConnectAgentRuntimeLocalComputerRequestRuntimesKimicode:
+		return true
+	case ConnectAgentRuntimeLocalComputerRequestRuntimesMimocode:
 		return true
 	case ConnectAgentRuntimeLocalComputerRequestRuntimesPi:
 		return true
@@ -1291,6 +1303,8 @@ const (
 	LocalRuntimeTypeAntigravity LocalRuntimeType = "antigravity"
 	LocalRuntimeTypeClaude      LocalRuntimeType = "claude"
 	LocalRuntimeTypeCodex       LocalRuntimeType = "codex"
+	LocalRuntimeTypeKimicode    LocalRuntimeType = "kimicode"
+	LocalRuntimeTypeMimocode    LocalRuntimeType = "mimocode"
 	LocalRuntimeTypePi          LocalRuntimeType = "pi"
 )
 
@@ -1302,6 +1316,10 @@ func (e LocalRuntimeType) Valid() bool {
 	case LocalRuntimeTypeClaude:
 		return true
 	case LocalRuntimeTypeCodex:
+		return true
+	case LocalRuntimeTypeKimicode:
+		return true
+	case LocalRuntimeTypeMimocode:
 		return true
 	case LocalRuntimeTypePi:
 		return true
@@ -1495,6 +1513,8 @@ const (
 	RuntimePermissionActionRuntimeAntigravity RuntimePermissionActionRuntime = "antigravity"
 	RuntimePermissionActionRuntimeClaude      RuntimePermissionActionRuntime = "claude"
 	RuntimePermissionActionRuntimeCodex       RuntimePermissionActionRuntime = "codex"
+	RuntimePermissionActionRuntimeKimicode    RuntimePermissionActionRuntime = "kimicode"
+	RuntimePermissionActionRuntimeMimocode    RuntimePermissionActionRuntime = "mimocode"
 	RuntimePermissionActionRuntimePi          RuntimePermissionActionRuntime = "pi"
 )
 
@@ -1506,6 +1526,10 @@ func (e RuntimePermissionActionRuntime) Valid() bool {
 	case RuntimePermissionActionRuntimeClaude:
 		return true
 	case RuntimePermissionActionRuntimeCodex:
+		return true
+	case RuntimePermissionActionRuntimeKimicode:
+		return true
+	case RuntimePermissionActionRuntimeMimocode:
 		return true
 	case RuntimePermissionActionRuntimePi:
 		return true
@@ -1867,6 +1891,8 @@ const (
 	TouchAgentRuntimeLocalComputerRequestRuntimesAntigravity TouchAgentRuntimeLocalComputerRequestRuntimes = "antigravity"
 	TouchAgentRuntimeLocalComputerRequestRuntimesClaude      TouchAgentRuntimeLocalComputerRequestRuntimes = "claude"
 	TouchAgentRuntimeLocalComputerRequestRuntimesCodex       TouchAgentRuntimeLocalComputerRequestRuntimes = "codex"
+	TouchAgentRuntimeLocalComputerRequestRuntimesKimicode    TouchAgentRuntimeLocalComputerRequestRuntimes = "kimicode"
+	TouchAgentRuntimeLocalComputerRequestRuntimesMimocode    TouchAgentRuntimeLocalComputerRequestRuntimes = "mimocode"
 	TouchAgentRuntimeLocalComputerRequestRuntimesPi          TouchAgentRuntimeLocalComputerRequestRuntimes = "pi"
 )
 
@@ -1878,6 +1904,10 @@ func (e TouchAgentRuntimeLocalComputerRequestRuntimes) Valid() bool {
 	case TouchAgentRuntimeLocalComputerRequestRuntimesClaude:
 		return true
 	case TouchAgentRuntimeLocalComputerRequestRuntimesCodex:
+		return true
+	case TouchAgentRuntimeLocalComputerRequestRuntimesKimicode:
+		return true
+	case TouchAgentRuntimeLocalComputerRequestRuntimesMimocode:
 		return true
 	case TouchAgentRuntimeLocalComputerRequestRuntimesPi:
 		return true

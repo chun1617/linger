@@ -27,6 +27,8 @@ var MinimumVersions = map[string]string{
 	// The first release whose ACP server was verified to offer model and
 	// thinking-level options and the system prompt append.
 	"antigravity": "1.5.12",
+	"mimocode":    "0.1.0",
+	"kimicode":    "2.0.0",
 }
 
 var (

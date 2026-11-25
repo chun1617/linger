@@ -36,6 +36,7 @@ import (
 	localprocess "github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/process"
 	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/provider"
 	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/provider/redact"
+	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/runtimesetup"
 	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/selfupdate"
 	localworkspace "github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/workspace"
 	wire "github.com/simplexai-labs/linger/contracts-go/runnergateway"
@@ -426,6 +427,30 @@ func run(args []string) (resultErr error) {
 			return catalogs
 		},
 	})
+	runtimeSetup := runtimesetup.New(runtimesetup.Options{
+		ResolveEnvironment: currentProviderEnvironment,
+		ResolveConfiguredPaths: func() map[string]string {
+			return computer.RuntimePaths
+		},
+		CurrentStatus: func(runtimeKind string) string {
+			if controller == nil {
+				return ""
+			}
+			return controller.RuntimeStatus(runtimeKind)
+		},
+		RefreshDiagnostics: func(refreshCtx context.Context) {
+			if next, discoverErr := discover(refreshCtx, currentDiscoveryOptions()); discoverErr == nil {
+				if pubErr := applyDiscovered(refreshCtx, next); pubErr != nil {
+					slog.Warn("runtime_setup.runtime_publish_failed", "error", pubErr)
+				}
+			}
+			select {
+			case runtimeRefresh <- struct{}{}:
+			default:
+			}
+		},
+	})
+	defer runtimeSetup.Close()
 	codexModelSessions := &provider.CodexSessions{Root: filepath.Join(computer.StateDirectory, "model-invoke", "codex-sessions")}
 	localDaemon, err = daemon.New(daemon.Options{
 		ComputerID: computer.ComputerID, DisplayName: computer.DisplayName,
@@ -455,6 +480,7 @@ func run(args []string) (resultErr error) {
 		TeamHubCLIBin:       teamhubBin,
 		LocalModels:         localModels,
 		ModelSource:         modelSource,
+		RuntimeSetup:        runtimeSetup,
 		ModelInvoker: provider.ModelInvoker{
 			TempBase:         operationTempBase,
 			ClaudeConfigRoot: filepath.Join(computer.StateDirectory, "model-invoke", "claude", ".claude"),
@@ -610,6 +636,17 @@ func (c *controlController) UpdateDiagnostics(diagnostics []provider.RuntimeDiag
 	c.diagnosticsMu.Lock()
 	c.diagnostics = append([]provider.RuntimeDiagnostic(nil), diagnostics...)
 	c.diagnosticsMu.Unlock()
+}
+
+func (c *controlController) RuntimeStatus(runtimeKind string) string {
+	c.diagnosticsMu.RLock()
+	defer c.diagnosticsMu.RUnlock()
+	for _, diagnostic := range c.diagnostics {
+		if diagnostic.Type == runtimeKind {
+			return diagnostic.Status
+		}
+	}
+	return ""
 }
 
 func (c *controlController) Runners(ctx context.Context) (any, error) {

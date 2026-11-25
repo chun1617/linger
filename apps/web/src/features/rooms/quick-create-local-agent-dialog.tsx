@@ -49,6 +49,8 @@ const localRuntimeLabels: Record<TeamHubLocalRuntimeType, string> = {
   codex: "Codex",
   pi: "Pi",
   antigravity: "Antigravity",
+  mimocode: "MiMo Code",
+  kimicode: "Kimi Code",
 };
 
 const effortLabels: Record<TeamHubAgentReasoningEffort, Message<string>> = {

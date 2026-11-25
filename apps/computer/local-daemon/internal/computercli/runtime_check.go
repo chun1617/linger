@@ -5,7 +5,14 @@ import (
 	"strings"
 )
 
-var runtimeNames = map[string]string{"codex": "Codex", "claude": "Claude Code", "pi": "Pi", "antigravity": "Antigravity"}
+var runtimeNames = map[string]string{
+	"codex":       "Codex",
+	"claude":      "Claude Code",
+	"pi":          "Pi",
+	"antigravity": "Antigravity",
+	"mimocode":    "MiMo Code",
+	"kimicode":    "Kimi Code",
+}
 
 var runtimeStatuses = map[string]string{
 	"ready":                   "READY",
@@ -43,6 +50,16 @@ func installStep(runtimeType, goos string) string {
 			return "Install: irm https://antigravity.google/cli/install.ps1 | iex"
 		}
 		return "Install: curl -fsSL https://antigravity.google/cli/install.sh | bash"
+	case "mimocode":
+		if goos == "windows" {
+			return "Install: irm https://mimo.xiaomi.com/install.ps1 | iex"
+		}
+		return "Install: curl -fsSL https://mimo.xiaomi.com/install | bash"
+	case "kimicode":
+		if goos == "windows" {
+			return "Install: irm https://code.kimi.com/kimi-code/install.ps1 | iex"
+		}
+		return "Install: curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash"
 	default:
 		return "Install: npm install -g @earendil-works/pi-coding-agent"
 	}
@@ -56,6 +73,8 @@ var signInSteps = map[string]string{
 	"pi":     "Run pi, then /login",
 	// agy signs in on its first interactive start.
 	"antigravity": "Run agy and sign in with Google, or set GEMINI_API_KEY",
+	"mimocode":    "Run mimo auth login to sign in with Xiaomi",
+	"kimicode":    "Run kimi login to sign in with Kimi",
 }
 
 // signInStep names the command a user follows to sign a Runtime in. On Windows

@@ -1703,7 +1703,13 @@ export interface components {
     };
     RuntimePermissionAction: {
       /** @enum {string} */
-      runtime: "claude" | "codex" | "antigravity" | "pi";
+      runtime:
+        | "claude"
+        | "codex"
+        | "antigravity"
+        | "pi"
+        | "mimocode"
+        | "kimicode";
       /** @enum {string} */
       surface:
         | "shell"
@@ -1851,7 +1857,13 @@ export interface components {
       | "max"
       | "ultra";
     /** @enum {string} */
-    LocalRuntimeType: "codex" | "claude" | "pi" | "antigravity";
+    LocalRuntimeType:
+      | "codex"
+      | "claude"
+      | "pi"
+      | "antigravity"
+      | "mimocode"
+      | "kimicode";
     AgentRuntimeSettingsSnapshot: {
       /** @constant */
       type: "local";
@@ -2483,7 +2495,14 @@ export interface components {
       /** Format: date-time */
       last_seen_at?: string;
       capacity?: number;
-      runtimes: ("codex" | "claude" | "pi" | "antigravity")[];
+      runtimes: (
+        | "codex"
+        | "claude"
+        | "pi"
+        | "antigravity"
+        | "mimocode"
+        | "kimicode"
+      )[];
       runtime_diagnostics: {
         [key: string]: unknown;
       }[];
@@ -2514,7 +2533,14 @@ export interface components {
       /** @enum {string} */
       platform?: "darwin" | "linux" | "win32";
       capacity?: number;
-      runtimes: ("codex" | "claude" | "pi" | "antigravity")[];
+      runtimes: (
+        | "codex"
+        | "claude"
+        | "pi"
+        | "antigravity"
+        | "mimocode"
+        | "kimicode"
+      )[];
       runtime_diagnostics: {
         [key: string]: unknown;
       }[];
@@ -2550,7 +2576,14 @@ export interface components {
       status: "online" | "offline" | "upgrade_required";
       /** Format: date-time */
       seen_at: string;
-      runtimes?: ("codex" | "claude" | "pi" | "antigravity")[];
+      runtimes?: (
+        | "codex"
+        | "claude"
+        | "pi"
+        | "antigravity"
+        | "mimocode"
+        | "kimicode"
+      )[];
       runtime_diagnostics?: {
         [key: string]: unknown;
       }[];

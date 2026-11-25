@@ -16,6 +16,7 @@ export type AgentToDaemonEnvelope =
   | CapabilityComputerPermission
   | CapabilityLocalModelsExecute
   | CapabilityModelSource
+  | CapabilityRuntimeSetup
   | OperationPrepare
   | ProviderPrepare
   | SessionCompact
@@ -138,6 +139,16 @@ export type CapabilityModelSource = LocalSkillCommandIdentity & {
  */
 export type ByokUrlPath = string;
 export type ByokProtocol = "openai-chat" | "openai-responses" | "anthropic";
+export type CapabilityRuntimeSetup = LocalSkillCommandIdentity & {
+  type: "execute";
+  kind: "runtime_setup";
+  runtime: "codex" | "claude" | "pi" | "antigravity" | "mimocode" | "kimicode";
+  action: "status" | "install" | "login" | "cancel" | "configure_api_key";
+  provider?: string;
+  api_key?: string;
+  base_url?: string;
+  model_id?: string;
+};
 export type OperationPrepare = OperationIdentity & {
   type: "prepare";
   command_id: Id;
@@ -169,7 +180,13 @@ export type OperationIdentity = OperationScope & {
   generation: PositiveInteger;
   execution_lease_id: Id;
   workspace_grant_id: Id;
-  runtime_type: "codex" | "claude" | "pi" | "antigravity";
+  runtime_type:
+    | "codex"
+    | "claude"
+    | "pi"
+    | "antigravity"
+    | "mimocode"
+    | "kimicode";
 };
 export type OperationStart = OperationScope & {
   type: "operation.start";
@@ -189,7 +206,13 @@ export type OperationStart = OperationScope & {
   generation: PositiveInteger;
   execution_lease_id: Id;
   workspace_grant_id: Id;
-  runtime_type: "codex" | "claude" | "pi" | "antigravity";
+  runtime_type:
+    | "codex"
+    | "claude"
+    | "pi"
+    | "antigravity"
+    | "mimocode"
+    | "kimicode";
   host_access?: "trusted";
   request: RuntimeOperationRequest;
 };
@@ -234,6 +257,8 @@ export type DaemonToAgentEnvelope =
   | CapabilityLocalModelsRefused
   | CapabilityModelSourceSucceeded
   | CapabilityModelSourceFailed
+  | CapabilityRuntimeSetupSucceeded
+  | CapabilityRuntimeSetupFailed
   | OperationPrepared
   | ProviderPrepared
   | SessionCompacted
@@ -249,13 +274,23 @@ export type DaemonToAgentEnvelope =
   | ComputerToolResult;
 /**
  * @minItems 1
- * @maxItems 4
+ * @maxItems 6
  */
 export type RuntimeDiagnostics =
   | [RuntimeDiagnostic]
   | [RuntimeDiagnostic, RuntimeDiagnostic]
   | [RuntimeDiagnostic, RuntimeDiagnostic, RuntimeDiagnostic]
+  | [RuntimeDiagnostic, RuntimeDiagnostic, RuntimeDiagnostic, RuntimeDiagnostic]
   | [
+      RuntimeDiagnostic,
+      RuntimeDiagnostic,
+      RuntimeDiagnostic,
+      RuntimeDiagnostic,
+      RuntimeDiagnostic,
+    ]
+  | [
+      RuntimeDiagnostic,
+      RuntimeDiagnostic,
       RuntimeDiagnostic,
       RuntimeDiagnostic,
       RuntimeDiagnostic,
@@ -320,7 +355,13 @@ export type ActiveOperation = OperationScope & {
   generation: PositiveInteger;
   execution_lease_id: Id;
   workspace_grant_id: Id;
-  runtime_type: "codex" | "claude" | "pi" | "antigravity";
+  runtime_type:
+    | "codex"
+    | "claude"
+    | "pi"
+    | "antigravity"
+    | "mimocode"
+    | "kimicode";
   kind: "run.start";
   last_emitted_seq: NonNegativeInteger;
   last_acked_seq: NonNegativeInteger;
@@ -532,6 +573,22 @@ export type CapabilityModelSourceFailed = LocalSkillCommandIdentity & {
   type: "executed";
   kind: "model_source";
   action: "status" | "test" | "models" | "apply";
+  error: AgentRunnerError;
+  outcome: "failed";
+};
+export type CapabilityRuntimeSetupSucceeded = LocalSkillCommandIdentity & {
+  type: "executed";
+  kind: "runtime_setup";
+  runtime: "codex" | "claude" | "pi" | "antigravity" | "mimocode" | "kimicode";
+  action: "status" | "install" | "login" | "cancel" | "configure_api_key";
+  status: RuntimeSetupStatus;
+  outcome: "succeeded";
+};
+export type CapabilityRuntimeSetupFailed = LocalSkillCommandIdentity & {
+  type: "executed";
+  kind: "runtime_setup";
+  runtime: "codex" | "claude" | "pi" | "antigravity" | "mimocode" | "kimicode";
+  action: "status" | "install" | "login" | "cancel" | "configure_api_key";
   error: AgentRunnerError;
   outcome: "failed";
 };
@@ -883,7 +940,13 @@ export interface RuntimeRegistration {
 export interface RuntimeRegistrationObservation {
   tenant_id: Id;
   owner_actor_id: Id;
-  provider_type: "codex" | "claude" | "pi" | "antigravity";
+  provider_type:
+    | "codex"
+    | "claude"
+    | "pi"
+    | "antigravity"
+    | "mimocode"
+    | "kimicode";
   status: "online" | "offline" | "unavailable";
   revision: PositiveInteger;
   capabilities: Id[];
@@ -903,7 +966,7 @@ export interface AgentRunnerWireIdentity {
   runner_revision: PositiveInteger;
 }
 export interface RuntimeConfig {
-  type: "codex" | "claude" | "pi" | "antigravity";
+  type: "codex" | "claude" | "pi" | "antigravity" | "mimocode" | "kimicode";
   model?: string;
   reasoning_effort?:
     | "none"
@@ -1198,7 +1261,14 @@ export interface RunnerHello {
   /**
    * @minItems 0
    */
-  runtimes: ("codex" | "claude" | "pi" | "antigravity")[];
+  runtimes: (
+    | "codex"
+    | "claude"
+    | "pi"
+    | "antigravity"
+    | "mimocode"
+    | "kimicode"
+  )[];
   runtime_diagnostics: RuntimeDiagnostics;
   capabilities: RunnerCapability[];
   workspace_grants: WorkspaceGrant[];
@@ -1206,7 +1276,7 @@ export interface RunnerHello {
   active_operations: ActiveOperation[];
 }
 export interface RuntimeDiagnostic {
-  type: "codex" | "claude" | "pi" | "antigravity";
+  type: "codex" | "claude" | "pi" | "antigravity" | "mimocode" | "kimicode";
   status:
     | "not_installed"
     | "authentication_required"
@@ -2184,6 +2254,20 @@ export interface ByokModelList {
     context_window?: number;
   }[];
 }
+export interface RuntimeSetupStatus {
+  runtime: "codex" | "claude" | "pi" | "antigravity" | "mimocode" | "kimicode";
+  phase:
+    | "idle"
+    | "installing"
+    | "installed"
+    | "awaiting_oauth"
+    | "completing"
+    | "ready"
+    | "failed";
+  auth_url?: string;
+  user_code?: string;
+  error?: AgentRunnerError;
+}
 export interface NativeResumeMeasurement {
   duration_ms: NonNegativeInteger;
   result: "success" | "error" | "canceled";
@@ -2296,7 +2380,13 @@ export interface RuntimeExecutionFailure {
     | "model_service_error"
     | "timeout"
     | "execution_failed";
-  runtime_type: "codex" | "claude" | "pi" | "antigravity";
+  runtime_type:
+    | "codex"
+    | "claude"
+    | "pi"
+    | "antigravity"
+    | "mimocode"
+    | "kimicode";
   runtime_version?: string;
 }
 export interface RuntimeFailureDiagnostics {

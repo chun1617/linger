@@ -752,6 +752,12 @@ export class RunnerConnections {
         .receiveModelSourceOutcome(connection, envelope);
       return;
     }
+    if (envelope.type === "executed" && envelope.kind === "runtime_setup") {
+      this.owners
+        .capabilities()
+        .receiveRuntimeSetupOutcome(connection, envelope);
+      return;
+    }
     if (envelope.type === "executed" && envelope.kind === "computer_tool") {
       this.owners.computerTools().receive(connection, envelope);
       return;
@@ -868,7 +874,13 @@ export class RunnerConnections {
   /** Whether the Computer can compact a parked session of this Runtime now. */
   supportsSessionCompaction(
     runnerId: string,
-    runtimeType: "codex" | "claude" | "pi" | "antigravity",
+    runtimeType:
+      | "codex"
+      | "claude"
+      | "pi"
+      | "antigravity"
+      | "mimocode"
+      | "kimicode",
   ): boolean {
     const connection = this.#connections.get(runnerId);
     return (
@@ -912,7 +924,13 @@ export class RunnerConnections {
   /** Whether the Computer can run a model invocation on this Runtime now. */
   supportsModelInvoke(
     runnerId: string,
-    runtimeType: "codex" | "claude" | "pi" | "antigravity",
+    runtimeType:
+      | "codex"
+      | "claude"
+      | "pi"
+      | "antigravity"
+      | "mimocode"
+      | "kimicode",
   ): boolean {
     const connection = this.#connections.get(runnerId);
     return (

@@ -30,6 +30,7 @@ import {
   registerLocalComputerModelRoutes,
   registerLocalComputerModelSourceRoutes,
   registerLocalComputerPermissionRoutes,
+  registerLocalComputerRuntimeSetupRoutes,
 } from "./local-computer-http.js";
 import {
   readBodyWithLimit,
@@ -654,6 +655,7 @@ const createAgentManagerHttpApp = <TRuntimeSettings>(
   app.post("/v1/local-computer-tools:call", handlers.callLocalComputerTool);
   registerLocalComputerCompatibilityRoutes(app, handlers);
   registerLocalComputerPermissionRoutes(app, handlers);
+  registerLocalComputerRuntimeSetupRoutes(app, handlers);
   registerLocalComputerModelRoutes(app, handlers);
   registerLocalComputerModelSourceRoutes(app, handlers);
 

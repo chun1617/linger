@@ -49,6 +49,10 @@ func DiscoverModels(ctx context.Context, kind string, inv Invocation) (ModelList
 		return DiscoverPiModels(ctx, inv)
 	case "antigravity":
 		return DiscoverAntigravityModels(ctx, inv)
+	case "mimocode":
+		return DiscoverMiMoCodeModels(ctx, inv)
+	case "kimicode":
+		return DiscoverKimiCodeModels(ctx, inv)
 	}
 	return ModelList{}, fmt.Errorf("model discovery is unsupported for Runtime %q", kind)
 }

@@ -163,5 +163,5 @@ func TestRuntimeLoginHelp(t *testing.T) {
 	if got := f.stdout.String(); got != commandHelp["runtime login"] {
 		t.Fatalf("help=%q", got)
 	}
-	contains(t, commandHelp["runtime"], "runtime login <codex|claude|pi|antigravity>")
+	contains(t, commandHelp["runtime"], "runtime login <codex|claude|pi|antigravity|mimocode|kimicode>")
 }

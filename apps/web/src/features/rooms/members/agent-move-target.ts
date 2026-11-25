@@ -20,6 +20,8 @@ export const runtimeLabels: Record<TeamHubLocalRuntimeType, string> = {
   codex: "Codex",
   pi: "Pi",
   antigravity: "Antigravity",
+  mimocode: "MiMo Code",
+  kimicode: "Kimi Code",
 };
 
 /** The full placement plus model an Agent moves to on another Local Computer. */

@@ -22,7 +22,7 @@ var ErrSessionNotFound = errors.New("native session not found")
 var ErrProviderPrepareNotEligible = errors.New("provider prepare is not eligible")
 
 // Kinds lists the Runtime kinds this package can open.
-var Kinds = []string{"claude", "codex", "pi", "antigravity"}
+var Kinds = []string{"claude", "codex", "pi", "antigravity", "mimocode", "kimicode"}
 
 func Supports(kind string) bool {
 	for _, known := range Kinds {
@@ -47,6 +47,10 @@ func Open(kind string, profile Profile) (Runtime, error) {
 		return newPiRuntime(profile), nil
 	case "antigravity":
 		return newAntigravityRuntime(profile), nil
+	case "mimocode":
+		return newMiMoCodeRuntime(profile), nil
+	case "kimicode":
+		return newKimiCodeRuntime(profile), nil
 	}
 	return nil, fmt.Errorf("native runtime %q is unsupported", kind)
 }

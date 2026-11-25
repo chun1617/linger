@@ -262,7 +262,7 @@ func refreshRuntimeAuthentication(ctx context.Context, current DiscoveryResult, 
 			// validate a replacement executable, never an auth-only probe.
 			continue
 		}
-		if (diagnostic.Type == "codex" || diagnostic.Type == "pi" || diagnostic.Type == "antigravity") && diagnostic.Status == "error" && diagnostic.ModelCatalogError != "" {
+		if (diagnostic.Type == "codex" || diagnostic.Type == "pi" || diagnostic.Type == "antigravity" || diagnostic.Type == "mimocode" || diagnostic.Type == "kimicode") && diagnostic.Status == "error" && diagnostic.ModelCatalogError != "" {
 			continue
 		}
 		if diagnostic.ExecutablePath == "" || (diagnostic.Status != "ready" && diagnostic.Status != "authentication_required" &&
@@ -289,7 +289,7 @@ func refreshRuntimeAuthentication(ctx context.Context, current DiscoveryResult, 
 		} else {
 			diagnostic.Error = &DiagnosticError{Code: outcome.Code, Message: outcome.Message}
 		}
-		if (diagnostic.Type == "pi" || diagnostic.Type == "antigravity") && diagnostic.Status == "ready" {
+		if (diagnostic.Type == "pi" || diagnostic.Type == "antigravity" || diagnostic.Type == "mimocode" || diagnostic.Type == "kimicode") && diagnostic.Status == "ready" {
 			previousModels := diagnostic.Models
 			catalogCtx, cancel := context.WithTimeout(ctx, boundedAuthTimeout(options.Timeout))
 			diagnostic.Models, diagnostic.ModelCatalogError = probedRuntimeModels(catalogCtx, diagnostic.Type, diagnostic.ExecutablePath, environment, outcome)

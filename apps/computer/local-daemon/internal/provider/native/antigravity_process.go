@@ -70,6 +70,11 @@ type acpProcess struct {
 // non-nil it receives every notification and agent request; otherwise frames
 // dispatch to the currently bound turn.
 func startACP(inv Invocation, dir string, logger *slog.Logger, handle func(acpFrame), extraArgs ...string) (*acpProcess, error) {
+	return startACPRuntime("antigravity", inv, dir, logger, handle, extraArgs...)
+}
+
+// startACPRuntime launches `<cli> acp` for runtimeKind in dir.
+func startACPRuntime(runtimeKind string, inv Invocation, dir string, logger *slog.Logger, handle func(acpFrame), extraArgs ...string) (*acpProcess, error) {
 	stdinRead, stdinWrite, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -93,10 +98,10 @@ func startACP(inv Invocation, dir string, logger *slog.Logger, handle func(acpFr
 		cancel()
 		_ = stdinWrite.Close()
 		_ = stdoutRead.Close()
-		return nil, fmt.Errorf("Antigravity could not be started: %w", ExplainExecError(startErr))
+		return nil, fmt.Errorf("%s could not be started: %w", runtimeKind, ExplainExecError(startErr))
 	}
 	if logger != nil {
-		logRuntimeLaunch(logger, "antigravity", "acp", cmd)
+		logRuntimeLaunch(logger, runtimeKind, "acp", cmd)
 	}
 	p := &acpProcess{
 		cmd:         cmd,

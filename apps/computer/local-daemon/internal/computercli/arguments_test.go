@@ -86,6 +86,8 @@ Options:
   --claude-path <path>         Use this Claude Code executable
   --pi-path <path>             Use this Pi executable
   --antigravity-path <path>    Use this Antigravity (agy) executable
+  --mimocode-path <path>       Use this MiMo Code (mimo) executable
+  --kimicode-path <path>       Use this Kimi Code (kimi) executable
   --config <path>              Use another Computer config file
 `
 	if commandHelp["login"] != want {

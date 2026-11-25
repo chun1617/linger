@@ -52,6 +52,9 @@ export const runnerGatewayEnvelopeSchema = {
           $ref: "#/$defs/CapabilityModelSource",
         },
         {
+          $ref: "#/$defs/CapabilityRuntimeSetup",
+        },
+        {
           $ref: "#/$defs/OperationPrepare",
         },
         {
@@ -149,6 +152,12 @@ export const runnerGatewayEnvelopeSchema = {
           $ref: "#/$defs/CapabilityModelSourceFailed",
         },
         {
+          $ref: "#/$defs/CapabilityRuntimeSetupSucceeded",
+        },
+        {
+          $ref: "#/$defs/CapabilityRuntimeSetupFailed",
+        },
+        {
           $ref: "#/$defs/OperationPrepared",
         },
         {
@@ -238,7 +247,14 @@ export const runnerGatewayEnvelopeSchema = {
       required: ["type", "status", "protocol", "checked_at", "models"],
       properties: {
         type: {
-          enum: ["codex", "claude", "pi", "antigravity"],
+          enum: [
+            "codex",
+            "claude",
+            "pi",
+            "antigravity",
+            "mimocode",
+            "kimicode",
+          ],
         },
         status: {
           enum: [
@@ -349,7 +365,7 @@ export const runnerGatewayEnvelopeSchema = {
     RuntimeDiagnostics: {
       type: "array",
       minItems: 1,
-      maxItems: 4,
+      maxItems: 6,
       items: {
         $ref: "#/$defs/RuntimeDiagnostic",
       },
@@ -459,7 +475,14 @@ export const runnerGatewayEnvelopeSchema = {
           $ref: "#/$defs/Id",
         },
         provider_type: {
-          enum: ["codex", "claude", "pi", "antigravity"],
+          enum: [
+            "codex",
+            "claude",
+            "pi",
+            "antigravity",
+            "mimocode",
+            "kimicode",
+          ],
         },
         status: {
           enum: ["online", "offline", "unavailable"],
@@ -842,7 +865,14 @@ export const runnerGatewayEnvelopeSchema = {
           $ref: "#/$defs/Id",
         },
         runtime_type: {
-          enum: ["codex", "claude", "pi", "antigravity"],
+          enum: [
+            "codex",
+            "claude",
+            "pi",
+            "antigravity",
+            "mimocode",
+            "kimicode",
+          ],
         },
         kind: {
           const: "run.start",
@@ -2138,6 +2168,199 @@ export const runnerGatewayEnvelopeSchema = {
         },
       ],
     },
+    RuntimeSetupStatus: {
+      type: "object",
+      additionalProperties: false,
+      required: ["runtime", "phase"],
+      properties: {
+        runtime: {
+          enum: [
+            "codex",
+            "claude",
+            "pi",
+            "antigravity",
+            "mimocode",
+            "kimicode",
+          ],
+        },
+        phase: {
+          enum: [
+            "idle",
+            "installing",
+            "installed",
+            "awaiting_oauth",
+            "completing",
+            "ready",
+            "failed",
+          ],
+        },
+        auth_url: {
+          type: "string",
+          minLength: 1,
+          maxLength: 2048,
+        },
+        user_code: {
+          type: "string",
+          minLength: 1,
+          maxLength: 64,
+        },
+        error: {
+          $ref: "#/$defs/AgentRunnerError",
+        },
+      },
+    },
+    CapabilityRuntimeSetup: {
+      type: "object",
+      unevaluatedProperties: false,
+      allOf: [
+        {
+          $ref: "#/$defs/LocalSkillCommandIdentity",
+        },
+        {
+          type: "object",
+          required: ["type", "kind", "runtime", "action"],
+          properties: {
+            type: {
+              const: "execute",
+            },
+            kind: {
+              const: "runtime_setup",
+            },
+            runtime: {
+              enum: [
+                "codex",
+                "claude",
+                "pi",
+                "antigravity",
+                "mimocode",
+                "kimicode",
+              ],
+            },
+            action: {
+              enum: [
+                "status",
+                "install",
+                "login",
+                "cancel",
+                "configure_api_key",
+              ],
+            },
+            provider: {
+              type: "string",
+              minLength: 1,
+              maxLength: 64,
+            },
+            api_key: {
+              type: "string",
+              minLength: 1,
+              maxLength: 512,
+            },
+            base_url: {
+              type: "string",
+              minLength: 1,
+              maxLength: 512,
+            },
+            model_id: {
+              type: "string",
+              minLength: 1,
+              maxLength: 200,
+            },
+          },
+        },
+      ],
+    },
+    CapabilityRuntimeSetupSucceeded: {
+      type: "object",
+      unevaluatedProperties: false,
+      allOf: [
+        {
+          $ref: "#/$defs/LocalSkillCommandIdentity",
+        },
+        {
+          type: "object",
+          required: ["type", "kind", "runtime", "action", "status", "outcome"],
+          properties: {
+            type: {
+              const: "executed",
+            },
+            kind: {
+              const: "runtime_setup",
+            },
+            runtime: {
+              enum: [
+                "codex",
+                "claude",
+                "pi",
+                "antigravity",
+                "mimocode",
+                "kimicode",
+              ],
+            },
+            action: {
+              enum: [
+                "status",
+                "install",
+                "login",
+                "cancel",
+                "configure_api_key",
+              ],
+            },
+            status: {
+              $ref: "#/$defs/RuntimeSetupStatus",
+            },
+            outcome: {
+              const: "succeeded",
+            },
+          },
+        },
+      ],
+    },
+    CapabilityRuntimeSetupFailed: {
+      type: "object",
+      unevaluatedProperties: false,
+      allOf: [
+        {
+          $ref: "#/$defs/LocalSkillCommandIdentity",
+        },
+        {
+          type: "object",
+          required: ["type", "kind", "runtime", "action", "error", "outcome"],
+          properties: {
+            type: {
+              const: "executed",
+            },
+            kind: {
+              const: "runtime_setup",
+            },
+            runtime: {
+              enum: [
+                "codex",
+                "claude",
+                "pi",
+                "antigravity",
+                "mimocode",
+                "kimicode",
+              ],
+            },
+            action: {
+              enum: [
+                "status",
+                "install",
+                "login",
+                "cancel",
+                "configure_api_key",
+              ],
+            },
+            error: {
+              $ref: "#/$defs/AgentRunnerError",
+            },
+            outcome: {
+              const: "failed",
+            },
+          },
+        },
+      ],
+    },
     CapabilitySkillsFailed: {
       type: "object",
       unevaluatedProperties: false,
@@ -3191,7 +3414,14 @@ export const runnerGatewayEnvelopeSchema = {
           minItems: 0,
           uniqueItems: true,
           items: {
-            enum: ["codex", "claude", "pi", "antigravity"],
+            enum: [
+              "codex",
+              "claude",
+              "pi",
+              "antigravity",
+              "mimocode",
+              "kimicode",
+            ],
           },
         },
         runtime_diagnostics: {
@@ -3497,7 +3727,14 @@ export const runnerGatewayEnvelopeSchema = {
       required: ["type"],
       properties: {
         type: {
-          enum: ["codex", "claude", "pi", "antigravity"],
+          enum: [
+            "codex",
+            "claude",
+            "pi",
+            "antigravity",
+            "mimocode",
+            "kimicode",
+          ],
         },
         model: {
           type: "string",
@@ -4246,7 +4483,14 @@ export const runnerGatewayEnvelopeSchema = {
           $ref: "#/$defs/Id",
         },
         runtime_type: {
-          enum: ["codex", "claude", "pi", "antigravity"],
+          enum: [
+            "codex",
+            "claude",
+            "pi",
+            "antigravity",
+            "mimocode",
+            "kimicode",
+          ],
         },
         host_access: {
           const: "trusted",
@@ -4382,7 +4626,14 @@ export const runnerGatewayEnvelopeSchema = {
           $ref: "#/$defs/Id",
         },
         runtime_type: {
-          enum: ["codex", "claude", "pi", "antigravity"],
+          enum: [
+            "codex",
+            "claude",
+            "pi",
+            "antigravity",
+            "mimocode",
+            "kimicode",
+          ],
         },
       },
     },
@@ -5794,7 +6045,14 @@ export const runnerGatewayEnvelopeSchema = {
           ],
         },
         runtime_type: {
-          enum: ["codex", "claude", "pi", "antigravity"],
+          enum: [
+            "codex",
+            "claude",
+            "pi",
+            "antigravity",
+            "mimocode",
+            "kimicode",
+          ],
         },
         runtime_version: {
           type: "string",

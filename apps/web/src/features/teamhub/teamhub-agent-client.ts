@@ -40,7 +40,9 @@ export function createTeamHubAgentClient(
               type === "codex" ||
               type === "claude" ||
               type === "pi" ||
-              type === "antigravity",
+              type === "antigravity" ||
+              type === "mimocode" ||
+              type === "kimicode",
           ),
         })),
       };

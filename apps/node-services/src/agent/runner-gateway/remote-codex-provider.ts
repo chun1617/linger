@@ -384,7 +384,10 @@ export class RemoteRuntimeProvider implements AgentProvider {
     // Antigravity, like Codex, names its own session, which the first
     // run.start reports as its checkpoint.
     const session: RuntimeSession =
-      this.#runtime.type === "codex" || this.#runtime.type === "antigravity"
+      this.#runtime.type === "codex" ||
+      this.#runtime.type === "antigravity" ||
+      this.#runtime.type === "mimocode" ||
+      this.#runtime.type === "kimicode"
         ? { threadId: "" }
         : {
             provider: this.#runtime.type,
@@ -405,7 +408,9 @@ export class RemoteRuntimeProvider implements AgentProvider {
   ): Promise<RuntimeSession> {
     if (
       (this.#runtime.type === "codex" ||
-        this.#runtime.type === "antigravity") &&
+        this.#runtime.type === "antigravity" ||
+        this.#runtime.type === "mimocode" ||
+        this.#runtime.type === "kimicode") &&
       requireOpaqueObject(session, "session").threadId === ""
     ) {
       return this.createSession(options);
@@ -433,7 +438,9 @@ export class RemoteRuntimeProvider implements AgentProvider {
     }
     if (
       this.#runtime.type === "codex" ||
-      this.#runtime.type === "antigravity"
+      this.#runtime.type === "antigravity" ||
+      this.#runtime.type === "mimocode" ||
+      this.#runtime.type === "kimicode"
     ) {
       const retained = requireOpaqueObject(session, "session");
       if (typeof retained.threadId !== "string") {

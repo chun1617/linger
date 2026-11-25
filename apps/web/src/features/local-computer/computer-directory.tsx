@@ -9,7 +9,7 @@ import type {
 import { useTranslation } from "@/i18n/use-translation";
 import { cn } from "@/lib/cn";
 
-import { appIcons } from "./computer-app-icons";
+import { AppBrandIcon } from "./computer-app-brand-icon";
 import { useComputerConnectionStatus } from "./computer-connection-status";
 import { ComputerRow, RowMark, StatusDot } from "./computer-row";
 import { relativeTime } from "./computer-relative-time";
@@ -116,7 +116,11 @@ function DirectoryRow({
                 key={app}
                 title={appNames[app]}
               >
-                <Icon icon={appIcons[app]} size={14} />
+                <AppBrandIcon
+                  active={!offline && appStatus(computer, app) === "ready"}
+                  app={app}
+                  size={14}
+                />
               </span>
             ))}
           </span>

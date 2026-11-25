@@ -10,9 +10,16 @@ import type {
   ByokTestResult,
   ComputerPermissionStatus,
   ModelSourceStatus,
+  RuntimeSetupStatus,
 } from "@linger/wire-contracts/runner-gateway/types";
 
-export type LocalRuntimeType = "claude" | "codex" | "pi" | "antigravity";
+export type LocalRuntimeType =
+  | "claude"
+  | "codex"
+  | "pi"
+  | "antigravity"
+  | "mimocode"
+  | "kimicode";
 
 export const isSupportedLocalRuntimeType = (
   value: unknown,
@@ -20,7 +27,9 @@ export const isSupportedLocalRuntimeType = (
   value === "codex" ||
   value === "claude" ||
   value === "pi" ||
-  value === "antigravity";
+  value === "antigravity" ||
+  value === "mimocode" ||
+  value === "kimicode";
 // A Computer below this release is refused with `upgrade_required` and the
 // user reruns the installer.
 export const MINIMUM_COMPUTER_VERSION = "0.22.0";
@@ -80,6 +89,10 @@ export const FIRST_PREVIOUS_SESSION_COMPUTER_VERSION = "0.63.0";
 // The first release that understands the `local_models_concurrency_probe`
 // welcome feature and gates per-model `concurrency_probing` behind it.
 export const FIRST_LOCAL_MODELS_CONCURRENCY_PROBE_COMPUTER_VERSION = "0.64.0";
+
+// The first release that runs `runtime_setup` commands for zero-terminal
+// installation and web OAuth sign-in of managed local runtimes.
+export const FIRST_RUNTIME_SETUP_COMPUTER_VERSION = "0.65.0";
 
 const COMPUTER_RELEASE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -158,6 +171,20 @@ export const DEFAULT_LOCAL_RUNTIME_MODELS: LocalRuntimeModelCatalog = {
       allowedReasoningEffort: [],
     },
   ],
+  mimocode: [
+    {
+      id: "mimocode-default",
+      label: "MiMo Code default",
+      allowedReasoningEffort: [],
+    },
+  ],
+  kimicode: [
+    {
+      id: "kimicode-default",
+      label: "Kimi Code default",
+      allowedReasoningEffort: [],
+    },
+  ],
 };
 
 export interface LocalPlacementRequirement {
@@ -204,6 +231,10 @@ export interface LocalComputerManagement {
     readonly testResult?: ByokTestResult;
     readonly modelList?: ByokModelList;
   }>;
+
+  runtimeSetup?(
+    command: LocalRuntimeSetupCommand,
+  ): Promise<LocalRuntimeSetupStatus>;
 
   /** Returns the placed model as the connected Computer reports it. */
   requireLocalPlacement(
@@ -438,6 +469,34 @@ export class LocalModelSourceError extends Error {
   }
 }
 
+export type ManagedSetupRuntime = LocalRuntimeType;
+export type LocalRuntimeSetupStatus = RuntimeSetupStatus;
+
+export interface LocalRuntimeSetupCommand {
+  readonly tenantId: string;
+  readonly ownerActorId: string;
+  readonly computerId: string;
+  readonly runtime: ManagedSetupRuntime;
+  readonly action: "status" | "install" | "login" | "configure_api_key" | "cancel";
+  readonly provider?: string;
+  readonly apiKey?: string;
+  readonly baseUrl?: string;
+  readonly modelId?: string;
+  readonly signal?: AbortSignal;
+}
+
+/** The Computer rejected a runtime-setup command or did not answer. */
+export class LocalRuntimeSetupError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly retryable: boolean,
+  ) {
+    super(message);
+    this.name = "LocalRuntimeSetupError";
+  }
+}
+
 export class LocalComputerHasAgentsError extends Error {
   readonly code = "local_computer_has_agents";
 
@@ -595,7 +654,14 @@ export const runtimeModelCatalogForComputer = (
     LocalRuntimeType,
     readonly LocalRuntimeModelDefinition[]
   >;
-  for (const runtimeType of ["claude", "codex", "pi", "antigravity"] as const) {
+  for (const runtimeType of [
+    "claude",
+    "codex",
+    "pi",
+    "antigravity",
+    "mimocode",
+    "kimicode",
+  ] as const) {
     const diagnostic = hello.runtime_diagnostics.find(
       ({ type }) => type === runtimeType,
     );
@@ -643,7 +709,14 @@ export const validateRuntimeModelCatalog = (
     LocalRuntimeType,
     readonly LocalRuntimeModelDefinition[]
   >;
-  for (const runtimeType of ["claude", "codex", "pi", "antigravity"] as const) {
+  for (const runtimeType of [
+    "claude",
+    "codex",
+    "pi",
+    "antigravity",
+    "mimocode",
+    "kimicode",
+  ] as const) {
     const models = catalog[runtimeType];
     const ids = new Set<string>();
     if (!Array.isArray(models) || models.length > 100) {

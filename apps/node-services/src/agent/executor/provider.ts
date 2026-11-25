@@ -502,7 +502,13 @@ export interface RuntimeExecutionFailure {
     | "response_too_large"
     | "unclassified";
   /** Absent when the failure was observed without a selected Runtime. */
-  runtime_type?: "codex" | "claude" | "pi" | "antigravity";
+  runtime_type?:
+    | "codex"
+    | "claude"
+    | "pi"
+    | "antigravity"
+    | "mimocode"
+    | "kimicode";
   runtime_version?: string;
 }
 

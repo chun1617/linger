@@ -39,8 +39,9 @@ import {
   type AgentAvailability,
 } from "./agent-availability";
 import { AgentChips } from "./computer-agent-chips";
-import { appIcons } from "./computer-app-icons";
+import { AppBrandIcon } from "./computer-app-brand-icon";
 import { AppSetupDialog, CommandLine } from "./computer-app-setup-dialog";
+import { isManagedSetupRuntime } from "./computer-runtime-setup-api";
 import {
   useComputerConnectionStatus,
   type ComputerDisplayStatus,
@@ -86,6 +87,7 @@ export function ComputerDetail({
   onConnect,
   onOpenAgent,
   onRemove,
+  tenantId,
 }: {
   /** Active runtime from the Computer's current model source when known. */
   activeRuntime?: TeamHubLocalRuntimeType;
@@ -101,6 +103,7 @@ export function ComputerDetail({
   onConnect?: () => void;
   onOpenAgent: (actorId: string) => void;
   onRemove?: () => void;
+  tenantId?: string;
 }) {
   const t = useT();
   const [reportedComputer, setReportedComputer] = useState(latestComputer);
@@ -251,7 +254,9 @@ export function ComputerDetail({
           choosable={setup.choosable}
           computer={computer}
           key={`${setup.app}-${setup.choosable}`}
+          localModelsHref={localModelsHref}
           onClose={() => setSetup(null)}
+          tenantId={tenantId}
         />
       ) : null}
       {cliInstallAvailable && updateOpen ? (
@@ -326,14 +331,20 @@ function ComputerSummary({
         {t(computersMessages.updateApp, { app: appNames[readiness.app] })}
       </Button>
     ) : readiness.kind === "check" ? (
-      <RuntimeCheckCard
-        align="end"
-        app={readiness.app}
-        cliInstallAvailable={cliInstallAvailable}
-        computer={computer}
-      >
-        <Button tone="primary">{t(computersMessages.checkAgain)}</Button>
-      </RuntimeCheckCard>
+      isManagedSetupRuntime(readiness.app) ? (
+        <Button onClick={() => onSetUp(readiness.app)} tone="primary">
+          {t(computersMessages.checkAgain)}
+        </Button>
+      ) : (
+        <RuntimeCheckCard
+          align="end"
+          app={readiness.app}
+          cliInstallAvailable={cliInstallAvailable}
+          computer={computer}
+        >
+          <Button tone="primary">{t(computersMessages.checkAgain)}</Button>
+        </RuntimeCheckCard>
+      )
     ) : readiness.kind === "setUp" ? (
       <Button onClick={() => onSetUp(readiness.app, true)} tone="primary">
         {t(computersMessages.setUpApp, { app: appNames[readiness.app] })}
@@ -408,8 +419,8 @@ function ComputerSummary({
               hint={t(computersMessages.agentsUseApp, {
                 app: appNames[readiness.app],
               })}
-              icon={appIcons[readiness.app]}
               label={appNames[readiness.app]}
+              leading={<AppBrandIcon active app={readiness.app} size={14} />}
               state="done"
             />
           ) : readiness.kind === "signIn" ? (
@@ -417,9 +428,11 @@ function ComputerSummary({
               hint={t(computersMessages.appSignedOut, {
                 app: appNames[readiness.app],
               })}
-              icon={appIcons[readiness.app]}
               attentionIcon={Key01Icon}
               label={t(computersMessages.signIn)}
+              leading={
+                <AppBrandIcon active={false} app={readiness.app} size={14} />
+              }
               onClick={() => onSetUp(readiness.app)}
               state="attention"
             />
@@ -429,8 +442,10 @@ function ComputerSummary({
               hint={t(computersMessages.appTooOld, {
                 app: appNames[readiness.app],
               })}
-              icon={appIcons[readiness.app]}
               label={t(computersMessages.update)}
+              leading={
+                <AppBrandIcon active={false} app={readiness.app} size={14} />
+              }
               onClick={() => onSetUp(readiness.app)}
               state="attention"
             />
@@ -438,16 +453,19 @@ function ComputerSummary({
             <ProgressChip
               attentionIcon={Search01Icon}
               hint={runtimeMessage(computer, readiness.app, t)}
-              icon={appIcons[readiness.app]}
               label={appNames[readiness.app]}
+              leading={
+                <AppBrandIcon active={false} app={readiness.app} size={14} />
+              }
+              onClick={() => onSetUp(readiness.app)}
               state="attention"
             />
           ) : (
             <ProgressChip
               attentionIcon={Add01Icon}
               hint={t(computersMessages.needAiApp)}
-              icon={appIcons.claude}
               label={appNames.claude}
+              leading={<AppBrandIcon active={false} app="claude" size={14} />}
               onClick={() => onSetUp("claude", true)}
               state="attention"
             />
@@ -727,11 +745,7 @@ function AppRow({
         // The app's own mark, faded: the plus is the Add button's job.
         mark={
           <RowMark dashed>
-            <Icon
-              className="text-muted-foreground opacity-60"
-              icon={appIcons[app]}
-              size={20}
-            />
+            <AppBrandIcon active={false} app={app} size={20} />
           </RowMark>
         }
         subtitle={t(computersMessages.notInstalled)}
@@ -749,6 +763,12 @@ function AppRow({
     <Button onClick={onSetUp} size="compact">
       {t(computersMessages.update)}
     </Button>
+  ) : isManagedSetupRuntime(app) ? (
+    <Hint focusable placement="bottom" text={runtimeMessage(computer, app, t)}>
+      <Button onClick={onSetUp} size="compact" tone="secondary">
+        {t(computersMessages.checkAgain)}
+      </Button>
+    </Hint>
   ) : (
     <RuntimeCheckCard
       app={app}
@@ -769,7 +789,7 @@ function AppRow({
       mark={
         <>
           <RowMark>
-            <Icon icon={appIcons[app]} size={20} />
+            <AppBrandIcon active={online && status === "ready"} app={app} size={20} />
           </RowMark>
           {online && status !== "ready" ? <MarkDot tone="warning" /> : null}
         </>

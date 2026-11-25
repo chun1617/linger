@@ -744,6 +744,8 @@ function PanelAgentRuntimeDetails({
     claude: "Claude Code",
     pi: "Pi",
     antigravity: "Antigravity",
+    mimocode: "MiMo Code",
+    kimicode: "Kimi Code",
   }[type];
   const computer =
     localRuntime?.display_name ||

@@ -73,6 +73,8 @@ type Options struct {
 	LocalModels LocalModelLibrary
 	// ModelSource inspects, tests and switches the Computer's active model source.
 	ModelSource ModelSourceManager
+	// RuntimeSetup installs managed local runtimes and drives their browser OAuth flows.
+	RuntimeSetup RuntimeSetupManager
 }
 
 type OperationResolver interface {
@@ -176,7 +178,8 @@ type Daemon struct {
 	modelSource        ModelSourceManager
 	// dialNetwork opens and closes one connection for the reachability check
 	// after a failed model call; nil dials for real.
-	dialNetwork func(ctx context.Context, network, address string) error
+	dialNetwork  func(ctx context.Context, network, address string) error
+	runtimeSetup RuntimeSetupManager
 	// localModelsMu orders runner.local_models sends with their revision.
 	localModelsMu       sync.Mutex
 	localModelsRevision uint64
@@ -274,6 +277,7 @@ func New(options Options) (*Daemon, error) {
 		modelInvokes:         make(map[string]*modelInvoke),
 		localModels:          options.LocalModels,
 		modelSource:          options.ModelSource,
+		runtimeSetup:         options.RuntimeSetup,
 		contextDispatchLimit: defaultContextDispatchLimit,
 		retryDelay:           defaultRetryDelay(options.RetryDelay),
 		stableConnection:     stableGatewayConnection,
@@ -315,6 +319,9 @@ func (d *Daemon) Run(ctx context.Context) error {
 		_, _ = native.StopAllParkedResidents()
 		if d.modelInvoker != nil {
 			d.modelInvoker.Close()
+		}
+		if d.runtimeSetup != nil {
+			d.runtimeSetup.Close()
 		}
 	}()
 	deviceIdentity, err := d.identityStore.LoadOrCreate(ctx)

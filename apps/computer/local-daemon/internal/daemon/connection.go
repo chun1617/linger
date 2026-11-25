@@ -302,6 +302,17 @@ func (d *Daemon) handleConnectionCommand(ctx, connectionCtx context.Context, str
 				slog.Warn("model_source.outcome_not_sent", "error", err)
 			}
 		}()
+	case protocol.CommandCapabilityRuntimeSetup:
+		if !d.welcomeSeen || command.ConnectionEpoch != d.connectionEpoch {
+			return errors.New("Runtime setup command uses a stale connection epoch")
+		}
+		// Starting an installer or waiting for an OAuth URL takes seconds;
+		// Operation commands must not wait behind it.
+		go func() {
+			if err := d.handleRuntimeSetupCommand(connectionCtx, stream, command); err != nil {
+				slog.Warn("runtime_setup.outcome_not_sent", "error", err)
+			}
+		}()
 	case protocol.CommandOperationCancel:
 		if !dispatch.followOperation(command, func() error { return d.handleOperationCancel(command) }) {
 			if err := d.handleOperationCancel(command); err != nil {

@@ -1,0 +1,115 @@
+components:
+  schemas:
+    ManagedSetupRuntime:
+      description: Local runtime that supports zero-terminal installation and web OAuth setup from Linger.
+      type: string
+      enum: [codex, claude, pi, antigravity, mimocode, kimicode]
+      x-enum-varnames:
+        [
+          ManagedSetupRuntimeCodex,
+          ManagedSetupRuntimeClaude,
+          ManagedSetupRuntimePi,
+          ManagedSetupRuntimeAntigravity,
+          ManagedSetupRuntimeMimocode,
+          ManagedSetupRuntimeKimicode,
+        ]
+    RuntimeSetupAction:
+      description: >-
+        Action requested for a managed runtime setup flow on an owned Local
+        Computer. install downloads and installs the official CLI, login starts
+        its browser OAuth flow and returns the authorization URL,
+        configure_api_key saves an API key / BYOK configuration on the Local
+        Computer, and cancel stops an active install or login job.
+      type: string
+      enum: [install, login, cancel, configure_api_key]
+      x-enum-varnames:
+        [
+          RuntimeSetupActionInstall,
+          RuntimeSetupActionLogin,
+          RuntimeSetupActionCancel,
+          RuntimeSetupActionConfigureApiKey,
+        ]
+    RuntimeSetupPhase:
+      description: Current lifecycle phase of a managed runtime setup job on the Local Computer.
+      type: string
+      enum:
+        [idle, installing, installed, awaiting_oauth, completing, ready, failed]
+      x-enum-varnames:
+        [
+          RuntimeSetupPhaseIdle,
+          RuntimeSetupPhaseInstalling,
+          RuntimeSetupPhaseInstalled,
+          RuntimeSetupPhaseAwaitingOauth,
+          RuntimeSetupPhaseCompleting,
+          RuntimeSetupPhaseReady,
+          RuntimeSetupPhaseFailed,
+        ]
+    RuntimeSetupError:
+      description: Structured failure reported by the Local Computer during runtime setup.
+      type: object
+      additionalProperties: false
+      required: [code, message, retryable]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 128
+        message:
+          type: string
+          minLength: 1
+          maxLength: 512
+        retryable:
+          type: boolean
+    RuntimeSetupRequest:
+      description: Owner request to install, sign in to, configure an API key for, or cancel setup for a managed local runtime.
+      type: object
+      additionalProperties: false
+      required: [runtime, action]
+      properties:
+        runtime:
+          $ref: "#/components/schemas/ManagedSetupRuntime"
+        action:
+          $ref: "#/components/schemas/RuntimeSetupAction"
+        provider:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Optional provider preset for configure_api_key (for example deepseek or custom).
+        api_key:
+          type: string
+          minLength: 1
+          maxLength: 512
+          writeOnly: true
+          description: Optional provider API key for configure_api_key; stored privately on the Local Computer only.
+        base_url:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: Optional OpenAI-compatible API base URL for custom BYOK configuration.
+        model_id:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Optional model identifier for custom BYOK endpoints that do not list models.
+    RuntimeSetupStatus:
+      description: Current installation and OAuth sign-in state for one managed local runtime on a Computer.
+      type: object
+      additionalProperties: false
+      required: [runtime, phase]
+      properties:
+        runtime:
+          $ref: "#/components/schemas/ManagedSetupRuntime"
+        phase:
+          $ref: "#/components/schemas/RuntimeSetupPhase"
+        auth_url:
+          type: string
+          minLength: 1
+          maxLength: 2048
+          description: HTTPS authorization URL the owner can open in a browser to complete OAuth sign-in.
+        user_code:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: Device authorization code when the provider uses an RFC 8628 device-code flow.
+        error:
+          $ref: "#/components/schemas/RuntimeSetupError"

@@ -13,6 +13,8 @@ export const loginCommands = {
   claude: "claude auth login",
   pi: "pi",
   antigravity: "agy",
+  mimocode: "mimo auth login",
+  kimicode: "kimi login",
 } satisfies Record<TeamHubLocalRuntimeType, string>;
 
 // The first Computer CLI with `runtime login`, which opens a Runtime with the
@@ -66,6 +68,14 @@ export function installCommand(
     return platform === "win32"
       ? "irm https://antigravity.google/cli/install.ps1 | iex"
       : "curl -fsSL https://antigravity.google/cli/install.sh | bash";
+  if (runtimeType === "mimocode")
+    return platform === "win32"
+      ? "irm https://mimo.xiaomi.com/install.ps1 | iex"
+      : "curl -fsSL https://mimo.xiaomi.com/install | bash";
+  if (runtimeType === "kimicode")
+    return platform === "win32"
+      ? "irm https://code.kimi.com/kimi-code/install.ps1 | iex"
+      : "curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash";
   return runtimeType === "codex"
     ? "npm install -g @openai/codex"
     : "npm install -g @earendil-works/pi-coding-agent";

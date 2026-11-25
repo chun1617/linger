@@ -59,6 +59,8 @@ export function runtimeFailureReason(
     claude: "Claude",
     pi: "Pi",
     antigravity: "Antigravity",
+    mimocode: "MiMo Code",
+    kimicode: "Kimi Code",
   }[failure.runtime_type];
   if (!runtime) return undefined;
   const version =

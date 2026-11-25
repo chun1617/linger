@@ -586,6 +586,47 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/v0/tenants/{tenantId}/local-computers/{computerId}/runtime-setup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components["parameters"]["TenantId"];
+        computerId: components["parameters"]["ComputerId"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Install, start web OAuth sign-in, or cancel setup for a managed local runtime. */
+    post: operations["actOnLocalComputerRuntimeSetup"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v0/tenants/{tenantId}/local-computers/{computerId}/runtime-setup/{runtimeType}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components["parameters"]["TenantId"];
+        computerId: components["parameters"]["ComputerId"];
+        runtimeType: components["schemas"]["ManagedSetupRuntime"];
+      };
+      cookie?: never;
+    };
+    /** Read the current installation and web OAuth setup state of a managed local runtime. */
+    get: operations["getLocalComputerRuntimeSetup"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/v0/tenants/{tenantId}/local-computer-enrollments": {
     parameters: {
       query?: never;
@@ -4367,7 +4408,13 @@ export interface components {
       | "max"
       | "ultra";
     /** @enum {string} */
-    LocalRuntimeType: "codex" | "claude" | "pi" | "antigravity";
+    LocalRuntimeType:
+      | "codex"
+      | "claude"
+      | "pi"
+      | "antigravity"
+      | "mimocode"
+      | "kimicode";
     /** @description Agents run on one of the Sponsor's Local Computers. Placement requires computer_id, runtime_type, and workspace_grant_id; TeamHub validates that invariant before persistence. */
     AgentRuntimePlacement: {
       /** @enum {string} */
@@ -5247,6 +5294,63 @@ export interface components {
       subject: components["schemas"]["ComputerPermissionSubject"];
       /** @description Required for prompt and open_settings. */
       permission?: components["schemas"]["ComputerPermissionId"];
+    };
+    /**
+     * @description Local runtime that supports zero-terminal installation and web OAuth setup from Linger.
+     * @enum {string}
+     */
+    ManagedSetupRuntime:
+      | "codex"
+      | "claude"
+      | "pi"
+      | "antigravity"
+      | "mimocode"
+      | "kimicode";
+    /**
+     * @description Action requested for a managed runtime setup flow on an owned Local Computer. install downloads and installs the official CLI, login starts its browser OAuth flow and returns the authorization URL, configure_api_key saves an API key / BYOK configuration on the Local Computer, and cancel stops an active install or login job.
+     * @enum {string}
+     */
+    RuntimeSetupAction: "install" | "login" | "cancel" | "configure_api_key";
+    /** @description Owner request to install, sign in to, configure an API key for, or cancel setup for a managed local runtime. */
+    RuntimeSetupRequest: {
+      runtime: components["schemas"]["ManagedSetupRuntime"];
+      action: components["schemas"]["RuntimeSetupAction"];
+      /** @description Optional provider preset for configure_api_key (for example deepseek or custom). */
+      provider?: string;
+      /** @description Optional provider API key for configure_api_key; stored privately on the Local Computer only. */
+      api_key?: string;
+      /** @description Optional OpenAI-compatible API base URL for custom BYOK configuration. */
+      base_url?: string;
+      /** @description Optional model identifier for custom BYOK endpoints that do not list models. */
+      model_id?: string;
+    };
+    /**
+     * @description Current lifecycle phase of a managed runtime setup job on the Local Computer.
+     * @enum {string}
+     */
+    RuntimeSetupPhase:
+      | "idle"
+      | "installing"
+      | "installed"
+      | "awaiting_oauth"
+      | "completing"
+      | "ready"
+      | "failed";
+    /** @description Structured failure reported by the Local Computer during runtime setup. */
+    RuntimeSetupError: {
+      code: string;
+      message: string;
+      retryable: boolean;
+    };
+    /** @description Current installation and OAuth sign-in state for one managed local runtime on a Computer. */
+    RuntimeSetupStatus: {
+      runtime: components["schemas"]["ManagedSetupRuntime"];
+      phase: components["schemas"]["RuntimeSetupPhase"];
+      /** @description HTTPS authorization URL the owner can open in a browser to complete OAuth sign-in. */
+      auth_url?: string;
+      /** @description Device authorization code when the provider uses an RFC 8628 device-code flow. */
+      user_code?: string;
+      error?: components["schemas"]["RuntimeSetupError"];
     };
     LocalComputerEnrollmentCreateRequest: {
       computer_id?: components["schemas"]["Id"];
@@ -9820,6 +9924,69 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ComputerPermissionStatus"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthenticated"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      502: components["responses"]["BadGateway"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  actOnLocalComputerRuntimeSetup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components["parameters"]["TenantId"];
+        computerId: components["parameters"]["ComputerId"];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RuntimeSetupRequest"];
+      };
+    };
+    responses: {
+      /** @description Current setup state after starting or cancelling the action. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RuntimeSetupStatus"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthenticated"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      502: components["responses"]["BadGateway"];
+      503: components["responses"]["ServiceUnavailable"];
+    };
+  };
+  getLocalComputerRuntimeSetup: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        tenantId: components["parameters"]["TenantId"];
+        computerId: components["parameters"]["ComputerId"];
+        runtimeType: components["schemas"]["ManagedSetupRuntime"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Current runtime setup state. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RuntimeSetupStatus"];
         };
       };
       400: components["responses"]["BadRequest"];

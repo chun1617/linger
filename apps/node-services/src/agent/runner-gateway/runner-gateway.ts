@@ -20,6 +20,7 @@ import {
   type LocalPlacementRequirement,
   type LocalReasoningEffort,
   type LocalRuntimeModelDefinition,
+  type LocalRuntimeSetupCommand,
   type LocalRuntimeType,
   type LocalSkillScanCommand,
   type LocalSkillScanResult,
@@ -338,7 +339,13 @@ export class RunnerGateway
 
   canReadDetachedHistory(
     computerId: string,
-    runtimeType: "codex" | "claude" | "pi" | "antigravity",
+    runtimeType:
+      | "codex"
+      | "claude"
+      | "pi"
+      | "antigravity"
+      | "mimocode"
+      | "kimicode",
   ): boolean {
     return this.#debug.canReadDetachedHistory(computerId, runtimeType);
   }
@@ -369,6 +376,10 @@ export class RunnerGateway
 
   async modelSource(command: LocalModelSourceCommand) {
     return this.#capabilities.modelSource(command);
+  }
+
+  async runtimeSetup(command: LocalRuntimeSetupCommand) {
+    return this.#capabilities.runtimeSetup(command);
   }
 
   async runLocalComputerMutation<T>(
@@ -453,7 +464,13 @@ export class RunnerGateway
 
   supportsSessionCompaction(
     computerId: string,
-    runtimeType: "codex" | "claude" | "pi" | "antigravity",
+    runtimeType:
+      | "codex"
+      | "claude"
+      | "pi"
+      | "antigravity"
+      | "mimocode"
+      | "kimicode",
   ): boolean {
     return this.#connections.supportsSessionCompaction(computerId, runtimeType);
   }
@@ -486,7 +503,13 @@ export class RunnerGateway
 
   supportsModelInvoke(
     computerId: string,
-    runtimeType: "codex" | "claude" | "pi" | "antigravity",
+    runtimeType:
+      | "codex"
+      | "claude"
+      | "pi"
+      | "antigravity"
+      | "mimocode"
+      | "kimicode",
   ): boolean {
     return this.#connections.supportsModelInvoke(computerId, runtimeType);
   }

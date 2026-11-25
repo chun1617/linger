@@ -34,14 +34,16 @@ export function ProgressChip({
   hint,
   icon,
   label,
+  leading,
   onClick,
   state,
 }: {
   /** The badge an attention chip carries, naming what the step asks for. */
   attentionIcon?: IconSvgElement;
   hint: string;
-  icon: IconSvgElement;
+  icon?: IconSvgElement;
   label: string;
+  leading?: ReactNode;
   onClick?: () => void;
   state: "attention" | "done" | "optional";
 }) {
@@ -56,7 +58,7 @@ export function ProgressChip({
   );
   const content = (
     <>
-      <Icon icon={icon} size={14} />
+      {leading ?? (icon ? <Icon icon={icon} size={14} /> : null)}
       {label}
       {state === "done" ? (
         <StateBadge tone="success" icon={Tick02Icon} />

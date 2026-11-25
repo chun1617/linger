@@ -34,7 +34,13 @@ export const modelCallEfforts: readonly ModelCallEffort[] = [
   "high",
 ];
 
-export type LocalRuntimeType = "codex" | "claude" | "pi" | "antigravity";
+export type LocalRuntimeType =
+  | "codex"
+  | "claude"
+  | "pi"
+  | "antigravity"
+  | "mimocode"
+  | "kimicode";
 
 export interface ModelOwner {
   readonly tenantId: string;
@@ -808,7 +814,11 @@ function resolveTarget(
   readonly wireModel?: string;
 } {
   const preferred =
-    placement.runtimeType === "antigravity" ? "claude" : placement.runtimeType;
+    placement.runtimeType === "antigravity" ||
+    placement.runtimeType === "mimocode" ||
+    placement.runtimeType === "kimicode"
+      ? "claude"
+      : placement.runtimeType;
   const fallback = preferred === "claude" ? "codex" : "claude";
   const runtimeType =
     preferred !== "pi" &&
@@ -1655,6 +1665,8 @@ function isPlacementItem(item: unknown): item is AnotherMePlacement {
     (item.local_runtime_type === "codex" ||
       item.local_runtime_type === "claude" ||
       item.local_runtime_type === "pi" ||
-      item.local_runtime_type === "antigravity")
+      item.local_runtime_type === "antigravity" ||
+      item.local_runtime_type === "mimocode" ||
+      item.local_runtime_type === "kimicode")
   );
 }

@@ -204,7 +204,9 @@ func validLocalRuntimeType(runtimeType httpapi.LocalRuntimeType) bool {
 	return runtimeType == httpapi.LocalRuntimeTypeCodex ||
 		runtimeType == httpapi.LocalRuntimeTypeClaude ||
 		runtimeType == httpapi.LocalRuntimeTypePi ||
-		runtimeType == httpapi.LocalRuntimeTypeAntigravity
+		runtimeType == httpapi.LocalRuntimeTypeAntigravity ||
+		runtimeType == httpapi.LocalRuntimeTypeMimocode ||
+		runtimeType == httpapi.LocalRuntimeTypeKimicode
 }
 
 func agentRuntimeConfig(registration store.AgentRegistration) httpapi.AgentRuntimeConfig {

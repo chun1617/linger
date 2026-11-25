@@ -2749,6 +2749,8 @@ const (
 	LocalRuntimeTypeAntigravity LocalRuntimeType = "antigravity"
 	LocalRuntimeTypeClaude      LocalRuntimeType = "claude"
 	LocalRuntimeTypeCodex       LocalRuntimeType = "codex"
+	LocalRuntimeTypeKimicode    LocalRuntimeType = "kimicode"
+	LocalRuntimeTypeMimocode    LocalRuntimeType = "mimocode"
 	LocalRuntimeTypePi          LocalRuntimeType = "pi"
 )
 
@@ -2760,6 +2762,10 @@ func (e LocalRuntimeType) Valid() bool {
 	case LocalRuntimeTypeClaude:
 		return true
 	case LocalRuntimeTypeCodex:
+		return true
+	case LocalRuntimeTypeKimicode:
+		return true
+	case LocalRuntimeTypeMimocode:
 		return true
 	case LocalRuntimeTypePi:
 		return true
@@ -2852,6 +2858,36 @@ func (e MailCanvasStateStatus) Valid() bool {
 	case MailCanvasStateStatusUnknown:
 		return true
 	case MailCanvasStateStatusUploading:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ManagedSetupRuntime.
+const (
+	ManagedSetupRuntimeAntigravity ManagedSetupRuntime = "antigravity"
+	ManagedSetupRuntimeClaude      ManagedSetupRuntime = "claude"
+	ManagedSetupRuntimeCodex       ManagedSetupRuntime = "codex"
+	ManagedSetupRuntimeKimicode    ManagedSetupRuntime = "kimicode"
+	ManagedSetupRuntimeMimocode    ManagedSetupRuntime = "mimocode"
+	ManagedSetupRuntimePi          ManagedSetupRuntime = "pi"
+)
+
+// Valid indicates whether the value is a known member of the ManagedSetupRuntime enum.
+func (e ManagedSetupRuntime) Valid() bool {
+	switch e {
+	case ManagedSetupRuntimeAntigravity:
+		return true
+	case ManagedSetupRuntimeClaude:
+		return true
+	case ManagedSetupRuntimeCodex:
+		return true
+	case ManagedSetupRuntimeKimicode:
+		return true
+	case ManagedSetupRuntimeMimocode:
+		return true
+	case ManagedSetupRuntimePi:
 		return true
 	default:
 		return false
@@ -3722,6 +3758,63 @@ func (e RuntimePermissionDecisionViewKind) Valid() bool {
 	case RuntimePermissionDecisionViewKindCode:
 		return true
 	case RuntimePermissionDecisionViewKindGui:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuntimeSetupAction.
+const (
+	RuntimeSetupActionCancel          RuntimeSetupAction = "cancel"
+	RuntimeSetupActionConfigureApiKey RuntimeSetupAction = "configure_api_key"
+	RuntimeSetupActionInstall         RuntimeSetupAction = "install"
+	RuntimeSetupActionLogin           RuntimeSetupAction = "login"
+)
+
+// Valid indicates whether the value is a known member of the RuntimeSetupAction enum.
+func (e RuntimeSetupAction) Valid() bool {
+	switch e {
+	case RuntimeSetupActionCancel:
+		return true
+	case RuntimeSetupActionConfigureApiKey:
+		return true
+	case RuntimeSetupActionInstall:
+		return true
+	case RuntimeSetupActionLogin:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RuntimeSetupPhase.
+const (
+	RuntimeSetupPhaseAwaitingOauth RuntimeSetupPhase = "awaiting_oauth"
+	RuntimeSetupPhaseCompleting    RuntimeSetupPhase = "completing"
+	RuntimeSetupPhaseFailed        RuntimeSetupPhase = "failed"
+	RuntimeSetupPhaseIdle          RuntimeSetupPhase = "idle"
+	RuntimeSetupPhaseInstalled     RuntimeSetupPhase = "installed"
+	RuntimeSetupPhaseInstalling    RuntimeSetupPhase = "installing"
+	RuntimeSetupPhaseReady         RuntimeSetupPhase = "ready"
+)
+
+// Valid indicates whether the value is a known member of the RuntimeSetupPhase enum.
+func (e RuntimeSetupPhase) Valid() bool {
+	switch e {
+	case RuntimeSetupPhaseAwaitingOauth:
+		return true
+	case RuntimeSetupPhaseCompleting:
+		return true
+	case RuntimeSetupPhaseFailed:
+		return true
+	case RuntimeSetupPhaseIdle:
+		return true
+	case RuntimeSetupPhaseInstalled:
+		return true
+	case RuntimeSetupPhaseInstalling:
+		return true
+	case RuntimeSetupPhaseReady:
 		return true
 	default:
 		return false
@@ -7641,6 +7734,9 @@ type MailCanvasState struct {
 // MailCanvasStateStatus defines model for MailCanvasState.Status.
 type MailCanvasStateStatus string
 
+// ManagedSetupRuntime Local runtime that supports zero-terminal installation and web OAuth setup from Linger.
+type ManagedSetupRuntime string
+
 // ManifestVersion Immutable strict Semantic Version for a Skill Manifest.
 type ManifestVersion = string
 
@@ -9122,6 +9218,58 @@ type RuntimePresentationEventRecord struct {
 
 	// SegmentId Stable TeamHub identity of the presentation Segment containing this event.
 	SegmentId string `json:"segment_id"`
+}
+
+// RuntimeSetupAction Action requested for a managed runtime setup flow on an owned Local Computer. install downloads and installs the official CLI, login starts its browser OAuth flow and returns the authorization URL, configure_api_key saves an API key / BYOK configuration on the Local Computer, and cancel stops an active install or login job.
+type RuntimeSetupAction string
+
+// RuntimeSetupError Structured failure reported by the Local Computer during runtime setup.
+type RuntimeSetupError struct {
+	Code      string `json:"code"`
+	Message   string `json:"message"`
+	Retryable bool   `json:"retryable"`
+}
+
+// RuntimeSetupPhase Current lifecycle phase of a managed runtime setup job on the Local Computer.
+type RuntimeSetupPhase string
+
+// RuntimeSetupRequest Owner request to install, sign in to, configure an API key for, or cancel setup for a managed local runtime.
+type RuntimeSetupRequest struct {
+	// Action Action requested for a managed runtime setup flow on an owned Local Computer. install downloads and installs the official CLI, login starts its browser OAuth flow and returns the authorization URL, configure_api_key saves an API key / BYOK configuration on the Local Computer, and cancel stops an active install or login job.
+	Action RuntimeSetupAction `json:"action"`
+
+	// ApiKey Optional provider API key for configure_api_key; stored privately on the Local Computer only.
+	ApiKey *string `json:"api_key,omitempty"`
+
+	// BaseUrl Optional OpenAI-compatible API base URL for custom BYOK configuration.
+	BaseUrl *string `json:"base_url,omitempty"`
+
+	// ModelId Optional model identifier for custom BYOK endpoints that do not list models.
+	ModelId *string `json:"model_id,omitempty"`
+
+	// Provider Optional provider preset for configure_api_key (for example deepseek or custom).
+	Provider *string `json:"provider,omitempty"`
+
+	// Runtime Local runtime that supports zero-terminal installation and web OAuth setup from Linger.
+	Runtime ManagedSetupRuntime `json:"runtime"`
+}
+
+// RuntimeSetupStatus Current installation and OAuth sign-in state for one managed local runtime on a Computer.
+type RuntimeSetupStatus struct {
+	// AuthUrl HTTPS authorization URL the owner can open in a browser to complete OAuth sign-in.
+	AuthUrl *string `json:"auth_url,omitempty"`
+
+	// Error Structured failure reported by the Local Computer during runtime setup.
+	Error *RuntimeSetupError `json:"error,omitempty"`
+
+	// Phase Current lifecycle phase of a managed runtime setup job on the Local Computer.
+	Phase RuntimeSetupPhase `json:"phase"`
+
+	// Runtime Local runtime that supports zero-terminal installation and web OAuth setup from Linger.
+	Runtime ManagedSetupRuntime `json:"runtime"`
+
+	// UserCode Device authorization code when the provider uses an RFC 8628 device-code flow.
+	UserCode *string `json:"user_code,omitempty"`
 }
 
 // SaveExternalProviderKeyRequest defines model for SaveExternalProviderKeyRequest.
@@ -11203,6 +11351,9 @@ type TestLocalComputerModelSourceJSONRequestBody = ByokTestRequest
 
 // ActOnLocalComputerPermissionJSONRequestBody defines body for ActOnLocalComputerPermission for application/json ContentType.
 type ActOnLocalComputerPermissionJSONRequestBody = ComputerPermissionAction
+
+// ActOnLocalComputerRuntimeSetupJSONRequestBody defines body for ActOnLocalComputerRuntimeSetup for application/json ContentType.
+type ActOnLocalComputerRuntimeSetupJSONRequestBody = RuntimeSetupRequest
 
 // ScanLocalSkillsJSONRequestBody defines body for ScanLocalSkills for application/json ContentType.
 type ScanLocalSkillsJSONRequestBody = LocalSkillScanRequest

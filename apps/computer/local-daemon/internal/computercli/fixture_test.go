@@ -232,7 +232,9 @@ func runtimeFixtures(configuredPaths map[string]string) []runtimeDiagnostic {
 	}
 	pi := runtimeDiagnostic{Type: "pi", Status: "not_installed", ErrorMessage: "Runtime executable not found"}
 	antigravity := runtimeDiagnostic{Type: "antigravity", Status: "not_installed", ErrorMessage: "Runtime executable not found"}
-	return []runtimeDiagnostic{codex, claude, pi, antigravity}
+	mimocode := runtimeDiagnostic{Type: "mimocode", Status: "not_installed", ErrorMessage: "Runtime executable not found"}
+	kimicode := runtimeDiagnostic{Type: "kimicode", Status: "not_installed", ErrorMessage: "Runtime executable not found"}
+	return []runtimeDiagnostic{codex, claude, pi, antigravity, mimocode, kimicode}
 }
 
 func onlyRuntime(runtimeType string) []runtimeDiagnostic {

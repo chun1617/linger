@@ -9,6 +9,8 @@ const hostDefaults: Readonly<Record<string, string>> = {
   "codex-default": "Codex",
   "pi-default": "Pi",
   "antigravity-default": "Antigravity",
+  "mimocode-default": "MiMo Code",
+  "kimicode-default": "Kimi Code",
 };
 
 /**

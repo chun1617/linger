@@ -88,6 +88,18 @@ func probeRuntimeProtocol(ctx context.Context, runtimeType, executable string, e
 		defer release()
 		args = append([]string{"acp"}, probeArgs...)
 		payload = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}` + "\n"
+	case "mimocode":
+		args = []string{"acp", "--pure"}
+		payload = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}` + "\n"
+		isolated := make(map[string]string, len(environment)+1)
+		for key, value := range environment {
+			isolated[key] = value
+		}
+		isolated["MIMOCODE_DISABLE_CLAUDE_CODE"] = "1"
+		environment = isolated
+	case "kimicode":
+		args = []string{"acp"}
+		payload = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}` + "\n"
 	case "claude":
 		args = []string{
 			"-p", "--output-format", "stream-json", "--input-format", "stream-json", "--verbose",
@@ -160,7 +172,7 @@ func protocolProbeResponseMatches(runtimeType string, response map[string]any) b
 	case "codex":
 		_, result := response["result"].(map[string]any)
 		return response["id"] == float64(1) && result
-	case "antigravity":
+	case "antigravity", "mimocode", "kimicode":
 		result, ok := response["result"].(map[string]any)
 		return ok && response["id"] == float64(1) && result["protocolVersion"] == float64(1)
 

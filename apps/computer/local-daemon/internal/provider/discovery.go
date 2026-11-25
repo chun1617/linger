@@ -94,6 +94,8 @@ var runtimeDefinitions = []runtimeDefinition{
 	{"claude", "claude", "stream-json"},
 	{"pi", "pi", "rpc"},
 	{"antigravity", "agy", "acp"},
+	{"mimocode", "mimo", "acp"},
+	{"kimicode", "kimi", "acp"},
 }
 
 // ValidateRuntimeSelection accepts an omitted scope or a nonempty unique supported subset.
@@ -419,13 +421,13 @@ func resolveExecutableEntry(ctx context.Context, kind, name string, options Disc
 // macOS desktop apps ship their CLI inside the bundle, outside PATH.
 var applicationBundles = map[string]string{"codex": "Codex.app", "claude": "Claude.app"}
 
-// GatewayDiagnostics drops the Antigravity diagnostic when `agy` is not
-// installed. An Agent Service released before Antigravity support rejects a
-// runner.hello that names it, so a Computer without `agy` stays able to
-// connect to one. The control API keeps the full list.
+// GatewayDiagnostics drops optional ACP runtimes when they are not installed.
+// An older Agent Service rejects a runner.hello that names an unknown runtime,
+// so a Computer without those CLIs stays able to connect to one.
 func GatewayDiagnostics(observations []RuntimeDiagnostic) []RuntimeDiagnostic {
 	kept := slices.DeleteFunc(slices.Clone(observations), func(observation RuntimeDiagnostic) bool {
-		return observation.Type == "antigravity" && observation.Status == "not_installed"
+		return (observation.Type == "antigravity" || observation.Type == "mimocode" || observation.Type == "kimicode") &&
+			observation.Status == "not_installed"
 	})
 	// The hello requires at least one diagnostic.
 	if len(kept) == 0 {
