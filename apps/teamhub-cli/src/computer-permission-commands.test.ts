@@ -218,6 +218,50 @@ describe("computer permissions request", () => {
     });
   });
 
+  it.each([
+    [false, true, "computer_one", "permission_requested"],
+    [true, false, "computer_one", "granted"],
+    [true, true, "computer_one", "granted"],
+    [true, true, "computer_two", "permission_requested"],
+  ] as const)(
+    "pins the card owner (embedded at creation %s, at poll %s, computer %s)",
+    async (createdEmbedded, polledEmbedded, computerId, outcome) => {
+      vi.useFakeTimers();
+      const embedded = status("granted");
+      embedded.subjects = (embedded.subjects as Json[]).filter(
+        (group) => group.subject === "linger",
+      );
+      const denied = status("denied");
+      if (createdEmbedded)
+        denied.subjects = (denied.subjects as Json[]).slice(0, 1);
+      const f = fixture([
+        { ...requested, permissions: denied },
+        {
+          computer_id: computerId,
+          permissions: polledEmbedded ? embedded : status("granted"),
+        },
+      ]);
+      const run = runCli(
+        [
+          "computer",
+          "permissions",
+          "request",
+          "--for",
+          "computer-use",
+          "--permissions",
+          "screen_recording",
+          "--wait",
+          "5",
+          "--json",
+        ],
+        f.deps,
+      );
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(await run).toBe(0);
+      expect(JSON.parse(f.output.join(""))).toMatchObject({ status: outcome });
+    },
+  );
+
   it("with --wait returns the requested result when time runs out", async () => {
     vi.useFakeTimers();
     const f = fixture([
