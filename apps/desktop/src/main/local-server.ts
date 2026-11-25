@@ -4646,10 +4646,12 @@ export async function unpackArchive(
       );
       return;
     }
+    const realUnpacked = await realpath(unpacked).catch(() => unpacked);
+    const realFile = await realpath(file).catch(() => file);
     await runCommand(
       command,
-      ["-xf", path.relative(unpacked, file), "--strip-components=1"],
-      unpacked,
+      ["-xf", path.relative(realUnpacked, realFile), "--strip-components=1"],
+      realUnpacked,
       signal,
     );
   } catch (error) {
