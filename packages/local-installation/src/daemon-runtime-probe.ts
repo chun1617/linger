@@ -259,6 +259,61 @@ export async function probeRuntimesWithDaemon(
   }
 }
 
+export interface DaemonRuntimeInstallOptions {
+  readonly env?: NodeJS.ProcessEnv;
+  readonly daemonExecutable?: string;
+  readonly platform?: NodeJS.Platform;
+  readonly signal?: AbortSignal;
+  readonly timeoutMs?: number;
+  readonly run?: typeof runProcess;
+  readonly onOutput?: (chunk: string) => void;
+}
+
+/**
+ * Delegates installing a Harness CLI to `linger-computer-daemon install-runtime --runtime <kind>`,
+ * reusing the exact same installer logic as Settings -> Computers -> Harness -> Add.
+ */
+export async function installRuntimeWithDaemon(
+  runtime: DaemonProbeRuntimeKind,
+  options: DaemonRuntimeInstallOptions = {},
+): Promise<{ readonly code: number; readonly message: string }> {
+  options.signal?.throwIfAborted();
+  const platform = options.platform ?? process.platform;
+  const env: NodeJS.ProcessEnv = { ...process.env, ...options.env };
+  const daemon = options.run
+    ? (options.daemonExecutable ?? env.LINGER_COMPUTER_DAEMON ?? null)
+    : resolveDaemonExecutable(env, options.daemonExecutable, platform);
+  if (!daemon) {
+    return {
+      code: 1,
+      message:
+        "linger-computer-daemon executable was not found to install this Harness.",
+    };
+  }
+  const run = options.run ?? runProcess;
+  const result = await run(daemon, ["install-runtime", "--runtime", runtime], {
+    env,
+    signal: options.signal,
+    timeoutMs: options.timeoutMs ?? 5 * 60_000,
+    capture: true,
+    onOutput: options.onOutput,
+  });
+  options.signal?.throwIfAborted();
+  if (result.code === 0) {
+    return { code: 0, message: `${runtime} installed.` };
+  }
+  const tail = (result.stderr || result.stdout)
+    .trim()
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .at(-1);
+  return {
+    code: result.code || 1,
+    message: tail || `Failed to install ${runtime} (exit code ${result.code}).`,
+  };
+}
+
 /**
  * Picks the recommended non-local runtime from daemon observations using the
  * exact same priority as apps/web/src/features/local-computer/computer-readiness.ts:

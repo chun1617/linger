@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"os/user"
 	"regexp"
 	"runtime"
 	"slices"
@@ -470,8 +471,13 @@ func resolveHomeDir(env map[string]string) string {
 	if home := strings.TrimSpace(envLookupCaseInsensitive(env, "USERPROFILE")); home != "" {
 		return home
 	}
-	home, _ := os.UserHomeDir()
-	return strings.TrimSpace(home)
+	if home, err := os.UserHomeDir(); err == nil && strings.TrimSpace(home) != "" {
+		return strings.TrimSpace(home)
+	}
+	if current, err := user.Current(); err == nil && strings.TrimSpace(current.HomeDir) != "" {
+		return strings.TrimSpace(current.HomeDir)
+	}
+	return ""
 }
 
 func (m *Manager) resolveExecutable(runtimeKind string, env map[string]string) (string, error) {
@@ -483,6 +489,33 @@ func (m *Manager) resolveExecutable(runtimeKind string, env map[string]string) (
 		ConfiguredPaths: configured,
 		Environment:     env,
 	})
+}
+
+// Install runs the official installer for runtimeKind using the same
+// cross-platform installer logic as Settings -> Computers -> Harness -> Add.
+func Install(ctx context.Context, runtimeKind string, env map[string]string) error {
+	if !isSupportedRuntime(runtimeKind) {
+		return &SetupError{
+			Code:      "RUNTIME_SETUP_UNSUPPORTED",
+			Message:   "One-click setup is not supported for this runtime",
+			Retryable: false,
+		}
+	}
+	normalized := make(map[string]string, len(env)+2)
+	for key, value := range env {
+		normalized[key] = value
+	}
+	if home := resolveHomeDir(normalized); home != "" {
+		if envLookupCaseInsensitive(normalized, "HOME") == "" {
+			normalized["HOME"] = home
+		}
+		if runtime.GOOS == "windows" && envLookupCaseInsensitive(normalized, "USERPROFILE") == "" {
+			normalized["USERPROFILE"] = home
+		}
+	}
+	installCtx, cancel := context.WithTimeout(ctx, installTimeout)
+	defer cancel()
+	return runOfficialInstaller(installCtx, runtimeKind, normalized)
 }
 
 func runOfficialInstaller(ctx context.Context, runtimeKind string, env map[string]string) error {

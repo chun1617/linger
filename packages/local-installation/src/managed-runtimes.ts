@@ -1,15 +1,15 @@
 import { mkdtemp, readFile, rm, realpath } from "node:fs/promises";
-import { homedir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { readSetupChoice } from "./setup-selection.js";
 import { privateDirectory } from "./instance.js";
 import { runLocalmodels } from "./localmodels-tool.js";
-import { runProcess } from "./process.js";
+import type { runProcess } from "./process.js";
 import { localmodelsFailure } from "./localmodels-failure.js";
 import type { InstallOutcome, InstallerEvent } from "./events.js";
 import type { PreparationOptions } from "./dependencies.js";
 import {
+  installRuntimeWithDaemon,
   probeRuntimesWithDaemon,
   type DaemonRuntimeObservation,
   type DaemonRuntimeStatus,
@@ -641,7 +641,7 @@ export async function inspectRuntime(
     const probe = dependencies.probeRuntimes ?? probeRuntimesWithDaemon;
     const observations = await probe({
       runtimes: [runtime],
-      env: options.env ?? process.env,
+      env: { ...process.env, ...options.env },
       daemonExecutable: dependencies.daemonExecutable,
       platform: options.platform,
       signal: options.signal,
@@ -695,7 +695,7 @@ export async function inspectRuntime(
     const probe = dependencies.probeRuntimes ?? probeRuntimesWithDaemon;
     const observations = await probe({
       runtimes: [runtime],
-      env: options.env ?? process.env,
+      env: { ...process.env, ...options.env },
       daemonExecutable: dependencies.daemonExecutable,
       platform: options.platform,
       signal: options.signal,
@@ -724,53 +724,24 @@ const DAEMON_RUNTIME_LABELS: Record<"mimocode" | "kimicode", string> = {
   kimicode: "Kimi Code",
 };
 
-function officialDaemonRuntimeInstallUrl(
-  runtime: "mimocode" | "kimicode",
-  windows: boolean,
-): string {
-  if (runtime === "kimicode") {
-    return windows
-      ? "https://code.kimi.com/kimi-code/install.ps1"
-      : "https://code.kimi.com/kimi-code/install.sh";
-  }
-  return windows
-    ? "https://mimo.xiaomi.com/install.ps1"
-    : "https://mimo.xiaomi.com/install";
-}
-
 async function installDaemonOnlyRuntime(
   runtime: "mimocode" | "kimicode",
   options: RuntimePreparationOptions,
   dependencies: RuntimeDependencies,
 ): Promise<InstallOutcome> {
   const label = DAEMON_RUNTIME_LABELS[runtime];
-  const platform = options.platform ?? process.platform;
-  const windows = platform === "win32";
-  const scriptUrl = officialDaemonRuntimeInstallUrl(runtime, windows);
   options.onEvent({
     kind: "stage",
     stage: "runtime",
     state: "running",
     message: `Installing ${label}…`,
   });
-  const runner = dependencies.run ?? runProcess;
-  const executable = windows ? "powershell" : "bash";
-  const args = windows
-    ? [
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-Command",
-        `$ErrorActionPreference = 'Stop'; $Global:LASTEXITCODE = 0; irm ${scriptUrl} | iex; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }`,
-      ]
-    : ["-c", `curl -fsSL ${scriptUrl} | bash`];
-  const result = await runner(executable, args, {
-    cwd: homedir(),
-    env: options.env ?? process.env,
+  const result = await installRuntimeWithDaemon(runtime, {
+    env: options.env,
+    daemonExecutable: dependencies.daemonExecutable,
+    platform: options.platform,
     signal: options.signal,
-    timeoutMs: 5 * 60_000,
-    capture: true,
+    run: dependencies.run,
     onOutput: (chunk) => {
       if (chunk.trim()) {
         options.onEvent({ kind: "log", stage: "runtime", message: chunk });
@@ -778,18 +749,10 @@ async function installDaemonOnlyRuntime(
     },
   });
   if (result.code !== 0) {
-    const tail = (result.stderr || result.stdout)
-      .trim()
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .at(-1);
     return {
-      code: result.code || 1,
+      code: result.code,
       state: "failed",
-      message: tail
-        ? `Failed to install ${label}: ${tail}`
-        : `Failed to install ${label} (exit code ${result.code}).`,
+      message: `Failed to install ${label}: ${result.message}`,
     };
   }
   return {
