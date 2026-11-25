@@ -1718,7 +1718,9 @@ describe("setup page Inkling 2 Mini featured spotlight", () => {
       ],
     };
     const { run } = await openPage(welcome(detectedCheck), "welcome");
+    expect($("local-install-label").textContent).toBe("Quick Install");
     $("local-customize").click();
+    expect($("local-install-label").textContent).toBe("Install");
 
     const harness = (value: string) =>
       document.querySelector<HTMLButtonElement>(

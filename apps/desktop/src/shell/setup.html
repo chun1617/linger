@@ -3792,11 +3792,6 @@
       // Provider keys typed or removed here ("" removes the saved one); kept
       // only in the inputs and sent once with Install.
       let keys = {};
-      const isDefaultPlan = (local) =>
-        JSON.stringify(plan) === JSON.stringify(defaults()) &&
-        !local.location.custom &&
-        !Object.keys(keys).length;
-
       const host = (url) => {
         try {
           return new URL(url).host;
@@ -4250,7 +4245,6 @@
         const held = models.state === "checked" && !!models.blockedNow;
         const heldModel = held && models.model;
         plan.localModel = plan.source === "local" && !!model;
-        const custom = !isDefaultPlan(local);
         // Quick Install waits for the check, so it installs what it shows.
         const checking = models.state === "checking";
         const known =
@@ -4285,7 +4279,7 @@
         const label = checking
           ? '<span class="spinner"></span>' +
             esc(t(fetching ? "downloadingTools" : "checkingComputer"))
-          : esc(t(custom ? "install" : "quickInstall"));
+          : esc(t(customizing ? "install" : "quickInstall"));
         if ($("local-install-label").innerHTML !== label)
           $("local-install-label").innerHTML = label;
         document.querySelector('[data-step="welcome"]').dataset.customizing =
