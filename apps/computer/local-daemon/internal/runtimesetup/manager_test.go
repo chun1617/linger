@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -292,5 +293,15 @@ func TestNativePiProviderForEndpoint(t *testing.T) {
 		if got := nativePiProviderForEndpoint(tc.url, tc.spec); got != tc.want {
 			t.Errorf("nativePiProviderForEndpoint(%q, %q) = %q, want %q", tc.url, tc.spec.id, got, tc.want)
 		}
+	}
+}
+
+func TestWindowsBrowserCaptureHookProtectsQuerySeparators(t *testing.T) {
+	name, content := browserCaptureHookContent(`C:\Temp\url.txt`, true)
+	if name != "capture-browser.cmd" {
+		t.Fatalf("name=%q want capture-browser.cmd", name)
+	}
+	if !strings.Contains(content, "EnableDelayedExpansion") || !strings.Contains(content, `set "URL=%~1"`) || !strings.Contains(content, "echo(!URL!") {
+		t.Fatalf("Windows capture hook must use delayed expansion to preserve '&' in OAuth URLs, got:\n%s", content)
 	}
 }

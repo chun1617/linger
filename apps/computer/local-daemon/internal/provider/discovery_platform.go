@@ -36,6 +36,8 @@ func executableDirectories(pathValue string, environment map[string]string) []st
 			filepath.Join(home, ".local", "bin"),
 			filepath.Join(home, ".kimi-code", "bin"),
 			filepath.Join(home, ".mimocode", "bin"),
+			filepath.Join(home, ".claude", "local"),
+			filepath.Join(home, ".npm-global", "bin"),
 		)
 	}
 	if runtime.GOOS == "windows" {

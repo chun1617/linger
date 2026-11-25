@@ -4646,12 +4646,21 @@ export async function unpackArchive(
       );
       return;
     }
-    const realUnpacked = await realpath(unpacked).catch(() => unpacked);
-    const realFile = await realpath(file).catch(() => file);
+    // Windows' tar.exe reads argv in the ANSI code page, so pass a relative path
+    // from the resolved destination when both share a drive; POSIX tar is UTF-8
+    // native and takes the archive path directly without symlink depth drift.
+    let archiveArg = file;
+    let cwd = unpacked;
+    if (platform === "win32") {
+      const realUnpacked = await realpath(unpacked).catch(() => unpacked);
+      const realFile = await realpath(file).catch(() => file);
+      archiveArg = path.relative(realUnpacked, realFile);
+      cwd = realUnpacked;
+    }
     await runCommand(
       command,
-      ["-xf", path.relative(realUnpacked, realFile), "--strip-components=1"],
-      realUnpacked,
+      ["-xf", archiveArg, "--strip-components=1"],
+      cwd,
       signal,
     );
   } catch (error) {

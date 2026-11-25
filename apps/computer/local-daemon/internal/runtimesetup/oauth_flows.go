@@ -31,23 +31,6 @@ func isSupportedRuntime(runtimeKind string) bool {
 	}
 }
 
-func runtimeBinaryName(runtimeKind string) string {
-	switch runtimeKind {
-	case "codex":
-		return "codex"
-	case "claude":
-		return "claude"
-	case "pi":
-		return "pi"
-	case "antigravity":
-		return "agy"
-	case "kimicode":
-		return "kimi"
-	default:
-		return "mimo"
-	}
-}
-
 // startBrowserCaptureOAuth launches a CLI OAuth command with a temporary
 // BROWSER hook script that captures the auto-callback authorization URL (for
 // example Claude Code's http://localhost:<port>/callback URL) without opening
@@ -80,9 +63,7 @@ func startBrowserCaptureOAuth(
 
 	cmd := exec.CommandContext(ctx, executable, args...)
 	cmd.Env = envList(runEnv)
-	if home := envLookupCaseInsensitive(runEnv, "HOME"); home != "" {
-		cmd.Dir = home
-	} else if home := envLookupCaseInsensitive(runEnv, "USERPROFILE"); home != "" {
+	if home := resolveHomeDir(runEnv); home != "" {
 		cmd.Dir = home
 	}
 	pipeRead, pipeWrite, err := os.Pipe()
@@ -246,17 +227,20 @@ func startBrowserCaptureOAuth(
 	}
 }
 
-func writeBrowserCaptureHook(dir, captureFile string) (string, error) {
-	if runtime.GOOS == "windows" {
-		hookPath := filepath.Join(dir, "capture-browser.cmd")
-		content := fmt.Sprintf("@echo off\r\necho %%~1>\"%s\"\r\nexit /b 0\r\n", captureFile)
-		if err := os.WriteFile(hookPath, []byte(content), 0o700); err != nil {
-			return "", err
-		}
-		return hookPath, nil
+func browserCaptureHookContent(captureFile string, windows bool) (string, string) {
+	if windows {
+		// Delayed expansion prevents cmd.exe from splitting OAuth URLs on '&' query separators.
+		return "capture-browser.cmd", fmt.Sprintf(
+			"@echo off\r\nsetlocal EnableDelayedExpansion\r\nset \"URL=%%~1\"\r\n>\"%s\" echo(!URL!\r\nexit /b 0\r\n",
+			captureFile,
+		)
 	}
-	hookPath := filepath.Join(dir, "capture-browser.sh")
-	content := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$1\" > %q\n", captureFile)
+	return "capture-browser.sh", fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$1\" > %q\n", captureFile)
+}
+
+func writeBrowserCaptureHook(dir, captureFile string) (string, error) {
+	fileName, content := browserCaptureHookContent(captureFile, runtime.GOOS == "windows")
+	hookPath := filepath.Join(dir, fileName)
 	if err := os.WriteFile(hookPath, []byte(content), 0o700); err != nil {
 		return "", err
 	}

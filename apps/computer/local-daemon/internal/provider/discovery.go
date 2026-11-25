@@ -395,25 +395,53 @@ func boundedModelCatalogError(err error) string {
 	return truncateRunes(redact.Text(strings.TrimSpace(err.Error())), 240)
 }
 
+// ResolveExecutable locates the authoritative executable entry for kind using
+// the same search order as Runtime discovery: explicit configured path, PATH
+// and standard per-user install folders, and platform desktop app bundles.
+func ResolveExecutable(ctx context.Context, kind string, options DiscoveryOptions) (string, error) {
+	options.Environment = platformEnvironment(options.Environment)
+	for _, def := range runtimeDefinitions {
+		if def.Type == kind {
+			return resolveExecutableEntry(ctx, def.Type, def.Command, options)
+		}
+	}
+	return "", os.ErrNotExist
+}
+
 func resolveExecutableEntry(ctx context.Context, kind, name string, options DiscoveryOptions) (string, error) {
 	if selected := options.ConfiguredPaths[kind]; selected != "" {
 		return selected, nil
 	}
-	path := options.Environment["PATH"]
+	env := platformEnvironment(options.Environment)
+	path := env["PATH"]
 	if path == "" {
 		path = os.Getenv("PATH")
 	}
-	for _, candidate := range executableCandidates(name, path, options.Environment) {
+	for _, candidate := range executableCandidates(name, path, env) {
 		if _, err := canonicalExecutable(candidate); err == nil {
 			return candidate, nil
 		}
 	}
-	if runtime.GOOS == "darwin" {
-		if candidate := resolveMacApplicationBundle(kind, options.Environment["HOME"]); candidate != "" {
+	switch runtime.GOOS {
+	case "darwin":
+		if candidate := resolveMacApplicationBundle(kind, env["HOME"]); candidate != "" {
+			return candidate, nil
+		}
+	case "windows":
+		if candidate := resolveWindowsDesktopCLI(kind, env["APPDATA"]); candidate != "" {
 			return candidate, nil
 		}
 	}
 	return "", os.ErrNotExist
+}
+
+// Windows Claude Desktop stores versioned Claude Code binaries under
+// %APPDATA%\Claude\claude-code\<version>\claude.exe (or nested under a hash dir).
+func resolveWindowsDesktopCLI(kind, appData string) string {
+	if kind != "claude" || strings.TrimSpace(appData) == "" {
+		return ""
+	}
+	return resolveClaudeDesktopManagedCLIAt(filepath.Join(appData, "Claude", "claude-code"), "claude.exe")
 }
 
 // macOS desktop apps ship their CLI inside the app bundle or Application Support,
@@ -429,8 +457,10 @@ var macApplicationRelativePaths = map[string][][]string{
 	},
 }
 
+var macApplicationSystemRoot = "/"
+
 func resolveMacApplicationBundle(kind, home string) string {
-	return resolveMacApplicationBundleIn(kind, "/", home)
+	return resolveMacApplicationBundleIn(kind, macApplicationSystemRoot, home)
 }
 
 func resolveMacApplicationBundleIn(kind, systemRoot, home string) string {
@@ -458,9 +488,16 @@ func resolveMacApplicationBundleIn(kind, systemRoot, home string) string {
 
 // Claude Desktop downloads versioned Claude Code bundles into
 // ~/Library/Application Support/Claude/claude-code/<version>/<hash>/claude.app/Contents/MacOS/claude
-// (or <version>/claude on earlier releases). Pick the highest semver first.
+// (or <version>/claude on earlier releases, and %APPDATA%\Claude\claude-code\<version>\claude.exe
+// on Windows). Pick the highest semver first.
 func resolveClaudeDesktopManagedCLI(home string) string {
-	root := filepath.Join(home, "Library", "Application Support", "Claude", "claude-code")
+	return resolveClaudeDesktopManagedCLIAt(
+		filepath.Join(home, "Library", "Application Support", "Claude", "claude-code"),
+		"claude",
+	)
+}
+
+func resolveClaudeDesktopManagedCLIAt(root, binaryName string) string {
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return ""
@@ -476,7 +513,7 @@ func resolveClaudeDesktopManagedCLI(home string) string {
 	})
 	for _, version := range versions {
 		versionDir := filepath.Join(root, version)
-		direct := filepath.Join(versionDir, "claude")
+		direct := filepath.Join(versionDir, binaryName)
 		if _, err := canonicalExecutable(direct); err == nil {
 			return direct
 		}
@@ -491,15 +528,20 @@ func resolveClaudeDesktopManagedCLI(home string) string {
 				continue
 			}
 			hashDir := filepath.Join(versionDir, child.Name())
-			candidate := filepath.Join(hashDir, "claude.app", "Contents", "MacOS", "claude")
-			if _, err := canonicalExecutable(candidate); err != nil {
-				continue
+			candidates := []string{
+				filepath.Join(hashDir, "claude.app", "Contents", "MacOS", binaryName),
+				filepath.Join(hashDir, binaryName),
 			}
-			if _, err := os.Stat(filepath.Join(hashDir, ".verified")); err == nil {
-				return candidate
-			}
-			if fallback == "" {
-				fallback = candidate
+			for _, candidate := range candidates {
+				if _, err := canonicalExecutable(candidate); err != nil {
+					continue
+				}
+				if _, err := os.Stat(filepath.Join(hashDir, ".verified")); err == nil {
+					return candidate
+				}
+				if fallback == "" {
+					fallback = candidate
+				}
 			}
 		}
 		if fallback != "" {

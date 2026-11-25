@@ -91,15 +91,29 @@ func DiscoverMiMoCodeModels(ctx context.Context, inv Invocation) (ModelList, err
 	return probe.Models, nil
 }
 
+func envValue(env map[string]string, target string) string {
+	if value := strings.TrimSpace(env[target]); value != "" {
+		return value
+	}
+	for key, value := range env {
+		if strings.EqualFold(key, target) {
+			if trimmed := strings.TrimSpace(value); trimmed != "" {
+				return trimmed
+			}
+		}
+	}
+	return ""
+}
+
 // mimoCodeHasCredentials reports whether MiMo Code has persisted credentials or
 // an explicit API key environment variable. `mimo acp` permits an anonymous
 // session without login, so readiness checks credentials directly rather than
 // relying on `session/new` failing.
 func mimoCodeHasCredentials(env map[string]string) bool {
-	if strings.TrimSpace(env["XIAOMI_API_KEY"]) != "" || strings.TrimSpace(env["MIMO_API_KEY"]) != "" {
+	if envValue(env, "XIAOMI_API_KEY") != "" || envValue(env, "MIMO_API_KEY") != "" {
 		return true
 	}
-	if raw := strings.TrimSpace(env["MIMOCODE_AUTH_CONTENT"]); raw != "" && jsonObjectNonEmpty([]byte(raw)) {
+	if raw := envValue(env, "MIMOCODE_AUTH_CONTENT"); raw != "" && jsonObjectNonEmpty([]byte(raw)) {
 		return true
 	}
 	for _, path := range mimoCodeAuthPaths(env) {
@@ -113,13 +127,13 @@ func mimoCodeHasCredentials(env map[string]string) bool {
 
 func mimoCodeAuthPaths(env map[string]string) []string {
 	var paths []string
-	if xdg := strings.TrimSpace(env["XDG_DATA_HOME"]); xdg != "" {
+	if xdg := envValue(env, "XDG_DATA_HOME"); xdg != "" {
 		paths = append(paths, filepath.Join(xdg, "mimocode", "auth.json"))
 	}
-	if localAppData := strings.TrimSpace(env["LOCALAPPDATA"]); localAppData != "" {
+	if localAppData := envValue(env, "LOCALAPPDATA"); localAppData != "" {
 		paths = append(paths, filepath.Join(localAppData, "mimocode", "auth.json"))
 	}
-	if appData := strings.TrimSpace(env["APPDATA"]); appData != "" {
+	if appData := envValue(env, "APPDATA"); appData != "" {
 		paths = append(paths, filepath.Join(appData, "mimocode", "auth.json"))
 	}
 	home := antigravityProbeHome(env)
@@ -677,13 +691,13 @@ func genericACPInvocationID(kind, nativeID string) string {
 
 func mimoCodeDBPaths(env map[string]string) []string {
 	var paths []string
-	if xdg := strings.TrimSpace(env["XDG_DATA_HOME"]); xdg != "" {
+	if xdg := envValue(env, "XDG_DATA_HOME"); xdg != "" {
 		paths = append(paths, filepath.Join(xdg, "mimocode", "mimocode.db"))
 	}
-	if localAppData := strings.TrimSpace(env["LOCALAPPDATA"]); localAppData != "" {
+	if localAppData := envValue(env, "LOCALAPPDATA"); localAppData != "" {
 		paths = append(paths, filepath.Join(localAppData, "mimocode", "mimocode.db"))
 	}
-	if appData := strings.TrimSpace(env["APPDATA"]); appData != "" {
+	if appData := envValue(env, "APPDATA"); appData != "" {
 		paths = append(paths, filepath.Join(appData, "mimocode", "mimocode.db"))
 	}
 	home := antigravityProbeHome(env)

@@ -472,16 +472,9 @@ func resolvePiAgentDir(env map[string]string) (string, error) {
 	if configured := strings.TrimSpace(envLookupCaseInsensitive(env, "PI_CODING_AGENT_DIR")); configured != "" {
 		return configured, nil
 	}
-	home := strings.TrimSpace(envLookupCaseInsensitive(env, "HOME"))
+	home := resolveHomeDir(env)
 	if home == "" {
-		home = strings.TrimSpace(envLookupCaseInsensitive(env, "USERPROFILE"))
-	}
-	if home == "" {
-		var err error
-		home, err = os.UserHomeDir()
-		if err != nil || home == "" {
-			return "", errors.New("home directory not found")
-		}
+		return "", errors.New("home directory not found")
 	}
 	return filepath.Join(home, ".pi", "agent"), nil
 }

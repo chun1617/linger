@@ -19,7 +19,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"runtime"
 	"slices"
@@ -29,6 +28,7 @@ import (
 	"time"
 
 	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/process"
+	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/provider"
 	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/provider/redact"
 	wire "github.com/simplexai-labs/linger/contracts-go/runnergateway"
 )
@@ -463,54 +463,26 @@ func envLookupCaseInsensitive(env map[string]string, target string) string {
 	return ""
 }
 
+func resolveHomeDir(env map[string]string) string {
+	if home := strings.TrimSpace(envLookupCaseInsensitive(env, "HOME")); home != "" {
+		return home
+	}
+	if home := strings.TrimSpace(envLookupCaseInsensitive(env, "USERPROFILE")); home != "" {
+		return home
+	}
+	home, _ := os.UserHomeDir()
+	return strings.TrimSpace(home)
+}
+
 func (m *Manager) resolveExecutable(runtimeKind string, env map[string]string) (string, error) {
+	var configured map[string]string
 	if m.opts.ResolveConfiguredPaths != nil {
-		if configured := m.opts.ResolveConfiguredPaths()[runtimeKind]; configured != "" {
-			if info, err := os.Stat(configured); err == nil && info.Mode().IsRegular() {
-				return configured, nil
-			}
-		}
+		configured = m.opts.ResolveConfiguredPaths()
 	}
-	binary := runtimeBinaryName(runtimeKind)
-	dirs := filepath.SplitList(envLookupCaseInsensitive(env, "PATH"))
-	home := envLookupCaseInsensitive(env, "HOME")
-	if home == "" {
-		home = envLookupCaseInsensitive(env, "USERPROFILE")
-	}
-	if home != "" {
-		dirs = append(dirs,
-			filepath.Join(home, ".kimi-code", "bin"),
-			filepath.Join(home, ".mimocode", "bin"),
-			filepath.Join(home, ".claude", "local"),
-			filepath.Join(home, ".local", "bin"),
-			filepath.Join(home, ".npm-global", "bin"),
-		)
-	}
-	if runtime.GOOS != "windows" {
-		dirs = append(dirs, "/opt/homebrew/bin", "/usr/local/bin")
-	}
-	if runtime.GOOS == "windows" {
-		if appdata := envLookupCaseInsensitive(env, "APPDATA"); appdata != "" {
-			dirs = append(dirs, filepath.Join(appdata, "npm"))
-		}
-	}
-	names := []string{binary}
-	if runtime.GOOS == "windows" {
-		names = []string{binary + ".exe", binary + ".cmd", binary + ".bat", binary + ".ps1"}
-	}
-	for _, dir := range dirs {
-		if !filepath.IsAbs(dir) {
-			continue
-		}
-		for _, name := range names {
-			candidate := filepath.Join(dir, name)
-			info, err := os.Stat(candidate)
-			if err == nil && info.Mode().IsRegular() && (runtime.GOOS == "windows" || info.Mode().Perm()&0111 != 0) {
-				return candidate, nil
-			}
-		}
-	}
-	return "", os.ErrNotExist
+	return provider.ResolveExecutable(context.Background(), runtimeKind, provider.DiscoveryOptions{
+		ConfiguredPaths: configured,
+		Environment:     env,
+	})
 }
 
 func runOfficialInstaller(ctx context.Context, runtimeKind string, env map[string]string) error {
@@ -538,9 +510,7 @@ func runOfficialInstaller(ctx context.Context, runtimeKind string, env map[strin
 		}
 	}
 	cmd.Env = envList(env)
-	if home := envLookupCaseInsensitive(env, "HOME"); home != "" {
-		cmd.Dir = home
-	} else if home := envLookupCaseInsensitive(env, "USERPROFILE"); home != "" {
+	if home := resolveHomeDir(env); home != "" {
 		cmd.Dir = home
 	}
 	var stderr bytes.Buffer
@@ -614,7 +584,7 @@ func startKimiOAuth(ctx context.Context, executable string, env map[string]strin
 	}
 	cmd := exec.CommandContext(ctx, executable, "login")
 	cmd.Env = envList(runEnv)
-	if home := runEnv["HOME"]; home != "" {
+	if home := resolveHomeDir(runEnv); home != "" {
 		cmd.Dir = home
 	}
 	pipeRead, pipeWrite, err := os.Pipe()
@@ -722,7 +692,7 @@ func startMiMoOAuth(ctx context.Context, executable string, env map[string]strin
 
 	cmd := exec.CommandContext(ctx, executable, "serve", "--pure", "--port", "0", "--hostname", "127.0.0.1")
 	cmd.Env = envList(runEnv)
-	if home := runEnv["HOME"]; home != "" {
+	if home := resolveHomeDir(runEnv); home != "" {
 		cmd.Dir = home
 	}
 	pipeRead, pipeWrite, err := os.Pipe()

@@ -111,6 +111,29 @@ func TestDiscoverFindsCLIsInsideMacApplicationBundles(t *testing.T) {
 	})
 }
 
+func TestResolveWindowsDesktopCLIFindsNewestClaudeCode(t *testing.T) {
+	appData := t.TempDir()
+	writeExe := func(target string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte("exe"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	older := filepath.Join(appData, "Claude", "claude-code", "2.1.99", "claude.exe")
+	newer := filepath.Join(appData, "Claude", "claude-code", "2.1.309", "claude.exe")
+	writeExe(older)
+	writeExe(newer)
+	if got := resolveWindowsDesktopCLI("claude", appData); got != newer {
+		t.Fatalf("windows claude desktop = %q; want %q", got, newer)
+	}
+	if got := resolveWindowsDesktopCLI("codex", appData); got != "" {
+		t.Fatalf("unexpected codex match: %q", got)
+	}
+}
+
 func TestDiscoverPublishesRuntimeModelCatalog(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fixture uses a POSIX script")
