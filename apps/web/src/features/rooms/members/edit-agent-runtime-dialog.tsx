@@ -186,7 +186,7 @@ export function EditAgentRuntimeDialog({
   return (
     <ModalDialog
       onClose={onClose}
-      size="md"
+      size="sm"
       title={t(agentRuntimeMessages.title)}
       footer={
         <>
@@ -210,7 +210,7 @@ export function EditAgentRuntimeDialog({
       }
     >
       <form id={formId} onSubmit={submit}>
-        <fieldset className="px-3 pb-1" disabled={isPending || loading}>
+        <fieldset className="min-w-0 px-3 pb-1" disabled={isPending || loading}>
           <div className="flex flex-col items-center gap-2 px-2 pb-3 pt-1 text-center">
             <span className="grid size-12 place-items-center rounded-xl bg-muted text-foreground">
               <Icon icon={AiBrain01Icon} size={24} />
