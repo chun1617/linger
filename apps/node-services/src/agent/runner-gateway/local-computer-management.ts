@@ -7,6 +7,11 @@ import type {
   LocalModelActionCommand,
 } from "./runner-local-models.js";
 import type {
+  LocalSystemTelemetrySnapshotEnvelope,
+  LocalSystemTelemetrySubscription,
+  LocalSystemTelemetryTarget,
+} from "./runner-system-telemetry.js";
+import type {
   BrowserConnectionStatus,
   ByokConfigInput,
   ByokModelList,
@@ -83,6 +88,11 @@ export const FIRST_PREVIOUS_SESSION_COMPUTER_VERSION = "0.63.0";
 // The first release that understands the `local_models_concurrency_probe`
 // welcome feature and gates per-model `concurrency_probing` behind it.
 export const FIRST_LOCAL_MODELS_CONCURRENCY_PROBE_COMPUTER_VERSION = "0.64.0";
+
+// The first release that decodes `capability.system_telemetry.subscribe` and
+// `capability.system_telemetry.unsubscribe` and emits `runner.system_telemetry`
+// when `runner.welcome`'s `service_features` names `system_telemetry`.
+export const FIRST_SYSTEM_TELEMETRY_COMPUTER_VERSION = "0.65.0";
 
 const COMPUTER_RELEASE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
@@ -207,6 +217,14 @@ export interface LocalComputerManagement {
     readonly testResult?: ByokTestResult;
     readonly modelList?: ByokModelList;
   }>;
+
+  getSystemTelemetrySnapshot?(
+    target: LocalSystemTelemetryTarget,
+  ): Promise<LocalSystemTelemetrySnapshotEnvelope>;
+
+  subscribeSystemTelemetry?(
+    target: LocalSystemTelemetryTarget,
+  ): Promise<LocalSystemTelemetrySubscription>;
 
   /** Returns the placed model as the connected Computer reports it. */
   requireLocalPlacement(
