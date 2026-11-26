@@ -1,10 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useId } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { Link } from "react-router";
 
+import {
+  AiBrain01Icon,
+  ArrowRight01Icon,
+  CommandLineIcon,
+  Idea01Icon,
+  LaptopIcon,
+  SparklesIcon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
+
 import { Button } from "@/components/ui/button";
+import { Icon, type IconSvgElement } from "@/components/ui/icon";
 import { ModalDialog } from "@/components/ui/modal-dialog";
-import { Select, SelectItem } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import {
   appNames,
@@ -16,6 +26,7 @@ import { LocalRuntimeAuthenticationGuidance } from "@/features/local-computer/lo
 import { LocalRuntimeInstallGuidance } from "@/features/local-computer/local-runtime-install-guidance";
 import { localRuntimeMessage } from "@/features/local-computer/local-runtime-message";
 import { LocalRuntimeUpdateGuidance } from "@/features/local-computer/local-runtime-update-guidance";
+import { RuntimeLogo } from "@/features/local-computer/runtime-logo";
 import {
   classifyPiLocalModelsState,
   piAuthRequiredStatusMessage,
@@ -31,7 +42,6 @@ import type {
   TeamHubTenantAgentUpdateInput,
 } from "@/features/teamhub/teamhub-types";
 import { commonMessages } from "@/i18n/common.messages";
-import type { Translate } from "@/i18n/language";
 import { RichMessage, useT } from "@/i18n/use-translation";
 
 import { createAgentMessages } from "../create-agent.messages";
@@ -120,6 +130,19 @@ export function EditAgentRuntimeDialog({
   const unavailable =
     computers.isError || (!loading && (!computer || (!moving && !grant)));
   const canSave = Boolean(modelIsAvailable && localReady && target);
+  // The row the dialog was opened from starts open; one row opens at a time.
+  const [openRow, setOpenRow] = useState<AgentRuntimeField | undefined>(field);
+  const modelText = modelIsAvailable
+    ? selection.selectedModel?.label
+    : model && !loading
+      ? t(agentRuntimeMessages.unavailableOption, {
+          name: unavailableModelLabel,
+        })
+      : model || t(agentRuntimeMessages.noModels);
+
+  function toggle(row: AgentRuntimeField) {
+    setOpenRow((current) => (current === row ? undefined : row));
+  }
 
   const modelsLink = (text: string) =>
     selection.computerId ? (
@@ -187,133 +210,186 @@ export function EditAgentRuntimeDialog({
       }
     >
       <form id={formId} onSubmit={submit}>
-        <fieldset
-          className="space-y-4 px-5 py-4"
-          disabled={isPending || loading}
-        >
-          <div>
-            <span className="mb-1.5 block text-sm font-medium">
-              {t(agentRuntimeMessages.computer)}
+        <fieldset className="px-3 pb-1" disabled={isPending || loading}>
+          <div className="flex flex-col items-center gap-2 px-2 pb-3 pt-1 text-center">
+            <span className="grid size-12 place-items-center rounded-xl bg-muted text-foreground">
+              <Icon icon={AiBrain01Icon} size={24} />
             </span>
-            <Select
-              aria-label={t(agentRuntimeMessages.computerLabel)}
-              className="ui-field-control w-full"
-              disabled={placementLocked}
-              onValueChange={selection.selectComputer}
-              placeholder={t(agentRuntimeMessages.chooseComputer)}
+            <p className="max-w-full truncate text-base font-semibold text-foreground">
+              {modelText}
+            </p>
+          </div>
+          <SettingRow
+            disabled={placementLocked}
+            icon={LaptopIcon}
+            label={t(agentRuntimeMessages.computer)}
+            onToggle={() => toggle("computer")}
+            open={openRow === "computer"}
+            value={
+              computer ? (
+                <>
+                  <span className="truncate">{computer.display_name}</span>
+                  <ComputerStatus computer={computer} />
+                </>
+              ) : (
+                <Placeholder>
+                  {t(agentRuntimeMessages.chooseComputer)}
+                </Placeholder>
+              )
+            }
+          >
+            <OptionList
+              label={t(agentRuntimeMessages.computerLabel)}
+              onChange={(value) => {
+                selection.selectComputer(value);
+                setOpenRow(undefined);
+              }}
+              options={(computers.data?.items ?? []).map((item) => ({
+                description: <ComputerStatus computer={item} labelled />,
+                disabled: item.upgrade_required,
+                label: item.display_name,
+                leading: (
+                  <Icon
+                    className="shrink-0 text-muted-foreground"
+                    icon={LaptopIcon}
+                  />
+                ),
+                value: item.computer_id,
+              }))}
               value={selection.computerId}
-            >
-              {(computers.data?.items ?? []).map((item) => (
-                <SelectItem
-                  disabled={item.upgrade_required}
-                  key={item.computer_id}
-                  value={item.computer_id}
-                >
-                  {computerOptionLabel(item, t)}
-                </SelectItem>
-              ))}
-            </Select>
-          </div>
-          <div>
-            <span className="mb-1.5 block text-sm font-medium">
-              {t(agentRuntimeMessages.runtime)}
-            </span>
-            <Select
-              aria-label={t(agentRuntimeMessages.runtimeLabel)}
-              className="ui-field-control w-full"
-              disabled={placementLocked}
-              onValueChange={(value) =>
-                selection.selectRuntime(value as TeamHubLocalRuntimeType)
-              }
-              placeholder={t(agentRuntimeMessages.chooseRuntime)}
+            />
+          </SettingRow>
+          <SettingRow
+            disabled={placementLocked}
+            icon={CommandLineIcon}
+            label={t(agentRuntimeMessages.runtime)}
+            onToggle={() => toggle("runtime")}
+            open={openRow === "runtime"}
+            value={
+              selection.runtimeType ? (
+                <>
+                  <RuntimeLogo type={selection.runtimeType} />
+                  <span className="truncate">
+                    {runtimeLabels[selection.runtimeType]}
+                  </span>
+                </>
+              ) : (
+                <Placeholder>
+                  {t(agentRuntimeMessages.chooseRuntime)}
+                </Placeholder>
+              )
+            }
+          >
+            <OptionList
+              label={t(agentRuntimeMessages.runtimeLabel)}
+              onChange={(value) => {
+                selection.selectRuntime(value as TeamHubLocalRuntimeType);
+                setOpenRow(undefined);
+              }}
+              options={(computer?.runtimes ?? []).map((item) => ({
+                description: (
+                  <>
+                    <StatusDot tone={item.status === "ready" ? "ok" : "warn"} />
+                    {t(
+                      item.type === "pi" &&
+                        item.status === "authentication_required"
+                        ? piAuthRequiredStatusMessage(piModelsState)
+                        : runtimeStatusLabels[item.status],
+                    )}
+                  </>
+                ),
+                label: runtimeLabels[item.type],
+                leading: <RuntimeLogo size={22} type={item.type} />,
+                value: item.type,
+              }))}
               value={selection.runtimeType}
-            >
-              {(computer?.runtimes ?? []).map((item) => (
-                <SelectItem key={item.type} value={item.type}>
-                  {item.status === "ready"
-                    ? runtimeLabels[item.type]
-                    : t(agentRuntimeMessages.runtimeNotReady, {
-                        runtime: runtimeLabels[item.type],
-                        status: t(
-                          item.type === "pi" &&
-                            item.status === "authentication_required"
-                            ? piAuthRequiredStatusMessage(piModelsState)
-                            : runtimeStatusLabels[item.status],
-                        ),
-                      })}
-                </SelectItem>
-              ))}
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <div>
-              <span className="mb-1.5 block text-sm font-medium">
-                {t(agentRuntimeMessages.model)}
-              </span>
-              <Select
-                aria-label={t(agentRuntimeMessages.modelLabel)}
-                className="ui-field-control w-full"
-                disabled={field === "reasoning"}
-                onValueChange={selection.selectModel}
-                placeholder={t(agentRuntimeMessages.noModels)}
+            />
+          </SettingRow>
+          <SettingRow
+            disabled={field === "reasoning"}
+            icon={SparklesIcon}
+            label={t(agentRuntimeMessages.model)}
+            onToggle={() => toggle("model")}
+            open={openRow === "model"}
+            value={<span className="truncate">{modelText}</span>}
+          >
+            {model || selection.modelOptions.length ? (
+              <OptionList
+                label={t(agentRuntimeMessages.modelLabel)}
+                onChange={(value) => {
+                  selection.selectModel(value);
+                  setOpenRow(undefined);
+                }}
+                options={[
+                  ...(model && !modelIsAvailable
+                    ? [
+                        {
+                          disabled: true,
+                          label: t(agentRuntimeMessages.unavailableOption, {
+                            name: unavailableModelLabel,
+                          }),
+                          value: model,
+                        },
+                      ]
+                    : []),
+                  ...selection.modelOptions.map((item) => ({
+                    label: item.label,
+                    value: item.id,
+                  })),
+                ]}
                 value={model}
-              >
-                {model && !modelIsAvailable ? (
-                  <SelectItem value={model} disabled>
-                    {t(agentRuntimeMessages.unavailableOption, {
-                      name: unavailableModelLabel,
-                    })}
-                  </SelectItem>
-                ) : null}
-                {selection.modelOptions.map((item) => (
-                  <SelectItem key={item.id} value={item.id}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </Select>
-            </div>
-            {selection.runtimeType === "pi" &&
-            selection.computerId &&
-            !loading &&
-            !unavailable &&
-            localReady &&
-            selection.modelOptions.length > 0 ? (
-              <p className="text-xs text-muted-foreground">
-                <RichMessage
-                  message={createAgentMessages.manageModels}
-                  tags={{ link: modelsLink }}
-                />
+              />
+            ) : (
+              <p className="px-2.5 py-2 text-sm text-muted-foreground">
+                {t(agentRuntimeMessages.noModels)}
               </p>
-            ) : null}
-          </div>
-          <ReasoningField
+            )}
+          </SettingRow>
+          {selection.runtimeType === "pi" &&
+          selection.computerId &&
+          !loading &&
+          !unavailable &&
+          localReady &&
+          selection.modelOptions.length > 0 ? (
+            <p className="px-2.5 pb-1 pl-[52px] text-xs text-muted-foreground">
+              <RichMessage
+                message={createAgentMessages.manageModels}
+                tags={{ link: modelsLink }}
+              />
+            </p>
+          ) : null}
+          <ReasoningRow
             allowed={selection.selectedModel?.allowed_reasoning_effort}
             onChange={selection.selectReasoningEffort}
+            onToggle={() => toggle("reasoning")}
+            open={openRow === "reasoning"}
             savedUnavailableEffort={selection.savedUnavailableEffort}
             value={selection.reasoningEffort}
           />
-          <EditAgentRuntimeFeedback
-            busy={busy}
-            computer={computer}
-            computersLink={computersLink}
-            error={error}
-            hasModelOptions={selection.modelOptions.length > 0}
-            isLoadingLocalModels={localModels.isLoading}
-            loading={loading}
-            localModelsAvailable={localModels.data?.available}
-            localReady={localReady}
-            modelIsAvailable={modelIsAvailable}
-            modelsLink={modelsLink}
-            moving={moving}
-            noWritableGrant={noWritableGrant}
-            onRetryComputers={() => void computers.refetch()}
-            piGuidanceCoversLocalModels={piGuidanceCoversLocalModels}
-            piModelsState={piModelsState}
-            registration={registration}
-            runtime={runtime}
-            runtimeType={selection.runtimeType}
-            unavailable={unavailable}
-          />
+          <div className="space-y-3 px-2.5 pb-2 pt-2 empty:hidden">
+            <EditAgentRuntimeFeedback
+              busy={busy}
+              computer={computer}
+              computersLink={computersLink}
+              error={error}
+              hasModelOptions={selection.modelOptions.length > 0}
+              isLoadingLocalModels={localModels.isLoading}
+              loading={loading}
+              localModelsAvailable={localModels.data?.available}
+              localReady={localReady}
+              modelIsAvailable={modelIsAvailable}
+              modelsLink={modelsLink}
+              moving={moving}
+              noWritableGrant={noWritableGrant}
+              onRetryComputers={() => void computers.refetch()}
+              piGuidanceCoversLocalModels={piGuidanceCoversLocalModels}
+              piModelsState={piModelsState}
+              registration={registration}
+              runtime={runtime}
+              runtimeType={selection.runtimeType}
+              unavailable={unavailable}
+            />
+          </div>
         </fieldset>
       </form>
     </ModalDialog>
@@ -601,74 +677,275 @@ function RuntimeSetupGuidance({
   );
 }
 
-function computerOptionLabel(computer: LocalComputer, t: Translate) {
+type StatusTone = "ok" | "off" | "warn";
+
+const statusDotClass: Record<StatusTone, string> = {
+  off: "bg-muted-foreground/50",
+  ok: "bg-[var(--app-status-success-text)]",
+  warn: "bg-[var(--app-status-warning-text)]",
+};
+
+function StatusDot({ tone }: { tone: StatusTone }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`size-[7px] shrink-0 rounded-full ${statusDotClass[tone]}`}
+    />
+  );
+}
+
+/** A Computer's connection as a dot, with the words when it isn't simply
+ * online or when `labelled` asks for them. */
+function ComputerStatus({
+  computer,
+  labelled = false,
+}: {
+  computer: LocalComputer;
+  labelled?: boolean;
+}) {
+  const t = useT();
   const online = computer.status === "online";
-  const message = computer.upgrade_required
-    ? online
-      ? agentRuntimeMessages.computerOnlineUpgrade
-      : agentRuntimeMessages.computerOfflineUpgrade
+  const tone: StatusTone = computer.upgrade_required
+    ? "warn"
     : online
-      ? agentRuntimeMessages.computerOnline
-      : agentRuntimeMessages.computerOffline;
-  return t(message, { name: computer.display_name });
+      ? "ok"
+      : "off";
+  const words = computer.upgrade_required
+    ? t(
+        online
+          ? agentRuntimeMessages.onlineUpgrade
+          : agentRuntimeMessages.offlineUpgrade,
+      )
+    : online
+      ? t(agentRuntimeMessages.online)
+      : t(agentRuntimeMessages.offline);
+  return (
+    <>
+      <StatusDot tone={tone} />
+      {labelled || tone !== "ok" ? (
+        <span
+          className={
+            labelled
+              ? undefined
+              : "truncate text-xs font-normal text-muted-foreground"
+          }
+        >
+          {words}
+        </span>
+      ) : (
+        <span className="sr-only">{words}</span>
+      )}
+    </>
+  );
+}
+
+function Placeholder({ children }: { children: ReactNode }) {
+  return (
+    <span className="truncate font-normal text-muted-foreground">
+      {children}
+    </span>
+  );
+}
+
+/** One setting as a row: its name and current value, opening in place onto
+ * the choices for it. */
+function SettingRow({
+  children,
+  disabled = false,
+  icon,
+  label,
+  onToggle,
+  open,
+  value,
+}: {
+  children: ReactNode;
+  disabled?: boolean;
+  icon: IconSvgElement;
+  label: string;
+  onToggle: () => void;
+  open: boolean;
+  value: ReactNode;
+}) {
+  const panelId = useId();
+  const expanded = open && !disabled;
+  return (
+    <div>
+      <button
+        aria-controls={expanded ? panelId : undefined}
+        aria-expanded={disabled ? undefined : expanded}
+        className={`flex w-full items-center gap-3 rounded-lg p-2.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:hover:bg-accent disabled:cursor-default ${expanded ? "bg-accent" : ""}`}
+        disabled={disabled}
+        onClick={onToggle}
+        type="button"
+      >
+        <span
+          className={`grid size-[30px] shrink-0 place-items-center rounded-md text-muted-foreground ${expanded ? "bg-background" : "bg-muted"}`}
+        >
+          <Icon icon={icon} />
+        </span>
+        <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 font-medium text-foreground">
+          {value}
+        </span>
+        {disabled ? null : (
+          <Icon
+            className={`shrink-0 text-muted-foreground transition-transform ${expanded ? "rotate-90" : ""}`}
+            icon={ArrowRight01Icon}
+          />
+        )}
+      </button>
+      {expanded ? (
+        <div className="pb-2 pl-[52px] pt-1" id={panelId}>
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+interface Option {
+  description?: ReactNode;
+  disabled?: boolean;
+  label: string;
+  leading?: ReactNode;
+  value: string;
+}
+
+/** The choices of one setting as radios, the chosen one ticked. */
+function OptionList({
+  label,
+  onChange,
+  options,
+  value,
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  options: readonly Option[];
+  value: string;
+}) {
+  const name = useId();
+  return (
+    <div aria-label={label} className="flex flex-col gap-0.5" role="radiogroup">
+      {options.map((option) => (
+        <OptionRow
+          checked={option.value === value}
+          key={option.value}
+          name={name}
+          onChange={onChange}
+          option={option}
+        />
+      ))}
+    </div>
+  );
+}
+
+function OptionRow({
+  checked,
+  name,
+  onChange,
+  option,
+}: {
+  checked: boolean;
+  name: string;
+  onChange: (value: string) => void;
+  option: Option;
+}) {
+  const labelId = useId();
+  const descriptionId = useId();
+  return (
+    <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors hover:bg-accent has-[:disabled]:cursor-default has-[:disabled]:opacity-50 has-[:disabled]:hover:bg-transparent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+      <input
+        aria-describedby={option.description ? descriptionId : undefined}
+        aria-labelledby={labelId}
+        checked={checked}
+        className="sr-only"
+        disabled={option.disabled}
+        name={name}
+        onChange={() => onChange(option.value)}
+        type="radio"
+        value={option.value}
+      />
+      {option.leading}
+      <span className="min-w-0 flex-1">
+        <span
+          className="block truncate font-medium text-foreground"
+          id={labelId}
+        >
+          {option.label}
+        </span>
+        {option.description ? (
+          <span
+            className="flex items-center gap-1.5 text-xs text-muted-foreground"
+            id={descriptionId}
+          >
+            {option.description}
+          </span>
+        ) : null}
+      </span>
+      {checked ? <Icon className="shrink-0" icon={Tick02Icon} /> : null}
+    </label>
+  );
 }
 
 /* Model and Reasoning are separate choices. While the model's options can't
    be read, its saved Reasoning still shows, marked unavailable like the
    model. */
-function ReasoningField({
+function ReasoningRow({
   allowed,
   onChange,
+  onToggle,
+  open,
   savedUnavailableEffort,
   value,
 }: {
   allowed?: readonly TeamHubAgentReasoningEffort[];
   onChange: (value: TeamHubAgentReasoningEffort) => void;
+  onToggle: () => void;
+  open: boolean;
   savedUnavailableEffort?: TeamHubAgentReasoningEffort;
   value?: TeamHubAgentReasoningEffort;
 }) {
   const t = useT();
-  if (!allowed?.length) {
-    if (!savedUnavailableEffort) return null;
-    return (
-      <div>
-        <span className="mb-1.5 block text-sm font-medium">
-          {t(agentRuntimeMessages.reasoning)}
-        </span>
-        <Select
-          aria-label={t(agentRuntimeMessages.reasoningLabel)}
-          className="ui-field-control w-full"
-          disabled
-          onValueChange={() => {}}
-          value={savedUnavailableEffort}
-        >
-          <SelectItem value={savedUnavailableEffort} disabled>
-            {t(agentRuntimeMessages.unavailableOption, {
-              name: reasoningEffortLabel(savedUnavailableEffort, t),
-            })}
-          </SelectItem>
-        </Select>
-      </div>
-    );
-  }
+  const name = useId();
+  const available = Boolean(allowed?.length);
+  if (!available && !savedUnavailableEffort) return null;
+  const text = available
+    ? value && reasoningEffortLabel(value, t)
+    : t(agentRuntimeMessages.unavailableOption, {
+        name: reasoningEffortLabel(savedUnavailableEffort!, t),
+      });
   return (
-    <div>
-      <span className="mb-1.5 block text-sm font-medium">
-        {t(agentRuntimeMessages.reasoning)}
-      </span>
-      <Select
+    <SettingRow
+      disabled={!available}
+      icon={Idea01Icon}
+      label={t(agentRuntimeMessages.reasoning)}
+      onToggle={onToggle}
+      open={open}
+      value={<span className="truncate">{text}</span>}
+    >
+      <div
         aria-label={t(agentRuntimeMessages.reasoningLabel)}
-        className="ui-field-control w-full"
-        onValueChange={(next) => onChange(next as TeamHubAgentReasoningEffort)}
-        value={value ?? ""}
+        className="grid auto-cols-fr grid-flow-col gap-0.5 rounded-lg bg-muted p-[3px]"
+        role="radiogroup"
       >
-        {allowed.map((effort) => (
-          <SelectItem key={effort} value={effort}>
+        {(allowed ?? []).map((effort) => (
+          <label
+            className="cursor-pointer rounded-md py-1.5 text-center text-[13px] text-muted-foreground transition-colors has-[:checked]:bg-background has-[:checked]:font-medium has-[:checked]:text-foreground has-[:checked]:shadow-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+            key={effort}
+          >
+            <input
+              checked={effort === value}
+              className="sr-only"
+              name={name}
+              onChange={() => onChange(effort)}
+              type="radio"
+              value={effort}
+            />
             {reasoningEffortLabel(effort, t)}
-          </SelectItem>
+          </label>
         ))}
-      </Select>
-    </div>
+      </div>
+    </SettingRow>
   );
 }
 
