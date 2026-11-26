@@ -14,6 +14,10 @@ if (process.env.LINGER_PI_INHERITED_NODE_PATH !== undefined) {
 // commands Pi starts do not inherit it.
 const shellTextHook = process.env.LINGER_PI_SHELL_TEXT_HOOK;
 delete process.env.LINGER_PI_SHELL_TEXT_HOOK;
+// One-shot prefix warm-up pin metadata consumed at extension load; cleared
+// immediately so child processes never observe it.
+const strataPinEnvRaw = process.env.LINGER_PI_STRATA_PIN;
+delete process.env.LINGER_PI_STRATA_PIN;
 // An installed Pi may alias bare package imports to its own version. Resolve
 // the pinned public entry by URL so this adapter keeps its shipped API.
 const { createMcpExtension } = await import(
@@ -296,11 +300,90 @@ export async function mountManagedMcp(
   });
 }
 
+const STRATA_PIN_NAME_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
+const STRATA_PIN_ALLOWED_KEYS = new Set([
+  "name",
+  "prefill_only",
+  "resident",
+  "anchor",
+]);
+
+/**
+ * Validates and normalizes the PolyStrata `strata_pin` payload passed into
+ * one-shot Pi warm-up turns via LINGER_PI_STRATA_PIN.
+ */
+export function parseStrataPinConfig(raw) {
+  if (!raw || typeof raw !== "string") {
+    return undefined;
+  }
+  const parsed = JSON.parse(raw);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("Invalid LINGER_PI_STRATA_PIN payload");
+  }
+  for (const key of Object.keys(parsed)) {
+    if (!STRATA_PIN_ALLOWED_KEYS.has(key)) {
+      throw new Error(`Unsupported strata_pin field: ${key}`);
+    }
+  }
+  if (
+    typeof parsed.name !== "string" ||
+    parsed.name === "." ||
+    parsed.name === ".." ||
+    !STRATA_PIN_NAME_PATTERN.test(parsed.name)
+  ) {
+    throw new Error("Invalid strata_pin.name");
+  }
+  if (typeof parsed.prefill_only !== "boolean") {
+    throw new Error("Invalid strata_pin.prefill_only");
+  }
+  const resident = parsed.resident ?? "ram";
+  if (resident !== "ram" && resident !== "spill") {
+    throw new Error("Invalid strata_pin.resident");
+  }
+  if (
+    parsed.anchor !== undefined &&
+    (typeof parsed.anchor !== "string" || parsed.anchor.length === 0)
+  ) {
+    throw new Error("Invalid strata_pin.anchor");
+  }
+  return {
+    name: parsed.name,
+    prefill_only: parsed.prefill_only,
+    resident,
+    ...(parsed.anchor !== undefined ? { anchor: parsed.anchor } : {}),
+  };
+}
+
+/**
+ * Injects the Bifrost extra-param passthrough header and top-level `strata_pin`
+ * object onto Pi provider requests during post-load prefix warm-up.
+ */
+export function registerStrataPinHooks(pi, pinSpec) {
+  pi.on("before_provider_headers", (event) => {
+    if (event?.headers && typeof event.headers === "object") {
+      event.headers["x-bf-passthrough-extra-params"] = "true";
+    }
+  });
+  pi.on("before_provider_request", (event) => {
+    if (!event?.payload || typeof event.payload !== "object") {
+      return undefined;
+    }
+    return {
+      ...event.payload,
+      strata_pin: pinSpec,
+    };
+  });
+}
+
 // The Daemon loads this extension for the shell text check, permission
 // review, MCP servers, or any of them. The review hook is always on, because
 // a resident Pi process may serve a reviewed Run after one without review.
 // A call the shell text check refuses never reaches review.
 export default async function managedExtension(pi) {
+  const strataPinConfig = parseStrataPinConfig(strataPinEnvRaw);
+  if (strataPinConfig) {
+    registerStrataPinHooks(pi, strataPinConfig);
+  }
   pi.on("before_agent_start", () => {
     if (
       typeof pi.getActiveTools !== "function" ||
@@ -318,12 +401,15 @@ export default async function managedExtension(pi) {
     }
     return undefined;
   });
-  pi.on(
-    "tool_call",
-    async (event, ctx) =>
+  pi.on("tool_call", async (event, ctx) => {
+    if (strataPinConfig) {
+      return { block: true, reason: "prefix warmup does not execute tools" };
+    }
+    return (
       (await refuseRewrittenShellText(event)) ??
-      reviewToolCall(event, ctx.ui, ctx.signal),
-  );
+      reviewToolCall(event, ctx.ui, ctx.signal)
+    );
+  });
   if (process.env.LINGER_PI_MANAGED_MCP_CONFIG) {
     await mountManagedMcp(pi, process.env.LINGER_PI_MANAGED_MCP_CONFIG);
   }

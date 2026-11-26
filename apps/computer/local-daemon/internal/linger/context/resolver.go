@@ -73,10 +73,41 @@ const teamHubWebToolGuide = "Web tools: search the web with `teamhub web search 
 // link that still has its own web tools.
 const teamHubWebOverOwnTools = "Use them instead of your built-in web search and fetch tools, which may not work through the API this model is served by."
 
-// staticPrefixEndMarker is the internal insertion slot emitted between the
+// StaticPrefixEndMarker is the internal insertion slot emitted between the
 // static prefix and volatile context sections by node-services. It is consumed
 // and removed by assembleResolvedInstructions so the model never sees it.
-const staticPrefixEndMarker = "<!-- LINGER_STATIC_PREFIX_END -->"
+const StaticPrefixEndMarker = "<!-- LINGER_STATIC_PREFIX_END -->"
+
+// PiDaemonStaticGuides returns the trusted Daemon static guides added before
+// StaticPrefixEndMarker for managed Pi Runs, keeping warm-up aligned byte for byte.
+func PiDaemonStaticGuides(serviceCommand []string, toolGuide string, apiLink, modelGateway, teamHubCLI bool) []string {
+	return daemonStaticGuidesFor("trusted", "pi", serviceCommand, toolGuide, apiLink, modelGateway, teamHubCLI)
+}
+
+func daemonStaticGuidesFor(hostAccess, runtimeType string, serviceCommand []string, toolGuide string, apiLink, modelGateway, teamHubCLI bool) []string {
+	var guides []string
+	if hostAccess == "trusted" {
+		guides = append(guides, trustedHostServiceInstructions, boundServiceInstructions(serviceCommand))
+	}
+	if toolGuide != "" {
+		guides = append(guides, toolGuide)
+	}
+	if webGuide := webToolGuide(runtimeType, apiLink, modelGateway, teamHubCLI); webGuide != "" {
+		guides = append(guides, webGuide)
+	}
+	return guides
+}
+
+// AssembleWarmupSystemPrompt combines a static system-prompt prefix from
+// Agent Service with the Daemon's static guides and terminates them with
+// StaticPrefixEndMarker so PolyStrata pins the exact byte prefix of real Runs.
+func AssembleWarmupSystemPrompt(staticPart string, daemonStaticGuides []string) string {
+	staticSection := joinNonEmptySections(append([]string{staticPart}, daemonStaticGuides...)...)
+	if staticSection == "" {
+		return ""
+	}
+	return staticSection + "\n\n" + StaticPrefixEndMarker
+}
 
 // webToolGuide describes the web tools an Operation has. A Runtime on a
 // vendor subscription uses its own web tools first and the TeamHub CLI when
@@ -189,22 +220,19 @@ func (r ExecutionResolver) Resolve(ctx context.Context, command protocol.Command
 		return provider.OperationSpec{}, errors.New("Codex run.start requires a retained session or an explicit first-run marker")
 	}
 	developerInstructions := instructionValue(request.SessionOptions.DeveloperInstructions)
-	var daemonStaticGuides []string
-	if command.HostAccess == "trusted" {
-		daemonStaticGuides = append(daemonStaticGuides, trustedHostServiceInstructions, boundServiceInstructions(r.ServiceCommand))
-	}
-	if r.ToolGuide != "" {
-		daemonStaticGuides = append(daemonStaticGuides, r.ToolGuide)
-	}
 	cliInstalled, err := r.cliCredentialInstalled(command.TenantID, command.AgentID)
 	if err != nil {
 		return provider.OperationSpec{}, err
 	}
-	webGuide := webToolGuide(command.RuntimeType, installation.APILink, installation.ModelGateway,
-		cliInstalled && r.TeamHubCLIBin != "")
-	if webGuide != "" {
-		daemonStaticGuides = append(daemonStaticGuides, webGuide)
-	}
+	daemonStaticGuides := daemonStaticGuidesFor(
+		command.HostAccess,
+		command.RuntimeType,
+		r.ServiceCommand,
+		r.ToolGuide,
+		installation.APILink,
+		installation.ModelGateway,
+		cliInstalled && r.TeamHubCLIBin != "",
+	)
 	resolvedBase, resolvedDeveloper, systemPrompt, baseHadMarker, devHadMarker := assembleResolvedInstructions(
 		instructionValue(request.SessionOptions.BaseInstructions),
 		developerInstructions,
@@ -501,19 +529,19 @@ func joinNonEmptySections(parts ...string) string {
 	return strings.Join(nonEmpty, "\n\n")
 }
 
-// assembleResolvedInstructions replaces staticPrefixEndMarker (in either
+// assembleResolvedInstructions replaces StaticPrefixEndMarker (in either
 // developer or base instructions) with static Daemon guides and places
 // per-Agent BaseInstructions before the dynamic tail when the slot is in
 // developer instructions. Legacy inputs without the marker keep
 // BaseInstructions first and append guides at the end.
 func assembleResolvedInstructions(base, developer string, daemonStaticGuides []string) (string, string, string, bool, bool) {
-	if staticPart, dynamicPart, hasMarker := strings.Cut(developer, staticPrefixEndMarker); hasMarker {
+	if staticPart, dynamicPart, hasMarker := strings.Cut(developer, StaticPrefixEndMarker); hasMarker {
 		staticSection := joinNonEmptySections(append([]string{staticPart}, daemonStaticGuides...)...)
 		resolvedDeveloper := joinNonEmptySections(staticSection, dynamicPart)
 		systemPrompt := joinNonEmptySections(staticSection, base, dynamicPart)
 		return base, resolvedDeveloper, systemPrompt, false, true
 	}
-	if staticPart, dynamicPart, hasMarker := strings.Cut(base, staticPrefixEndMarker); hasMarker {
+	if staticPart, dynamicPart, hasMarker := strings.Cut(base, StaticPrefixEndMarker); hasMarker {
 		staticSection := joinNonEmptySections(append([]string{staticPart}, daemonStaticGuides...)...)
 		resolvedBase := joinNonEmptySections(staticSection, dynamicPart)
 		systemPrompt := joinNonEmptySections(resolvedBase, developer)
