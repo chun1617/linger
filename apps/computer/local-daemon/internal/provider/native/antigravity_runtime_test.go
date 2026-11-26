@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/permission"
+	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/platform/privatefs"
 )
 
 type agyHarness struct {
@@ -326,7 +327,7 @@ func TestAntigravityTimeoutStopsTheProcess(t *testing.T) {
 
 func TestAntigravityProbeListsModelFamiliesWithTheirLevels(t *testing.T) {
 	h := newAgyHarness(t, "turn", nil)
-	probe, err := ProbeAntigravity(t.Context(), h.inv)
+	probe, err := ProbeAntigravity(t.Context(), h.inv, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +346,7 @@ func TestAntigravityProbeListsModelFamiliesWithTheirLevels(t *testing.T) {
 	}
 
 	signedOut := newAgyHarness(t, "signed-out", nil)
-	if probe, err := ProbeAntigravity(t.Context(), signedOut.inv); err != nil || !probe.AuthenticationRequired {
+	if probe, err := ProbeAntigravity(t.Context(), signedOut.inv, ""); err != nil || !probe.AuthenticationRequired {
 		t.Fatalf("signed out probe=%+v err=%v", probe, err)
 	}
 }
@@ -368,7 +369,7 @@ func TestAntigravityProbeIsolatesStateAndSeedsCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	probe, err := ProbeAntigravity(t.Context(), h.inv)
+	probe, err := ProbeAntigravity(t.Context(), h.inv, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -425,7 +426,7 @@ func TestAntigravityProbeIsolatesStateAndSeedsCredentials(t *testing.T) {
 
 func TestAntigravityProbeHandlesMissingUserGeminiDir(t *testing.T) {
 	h := newAgyHarness(t, "token-file", nil)
-	probe, err := ProbeAntigravity(t.Context(), h.inv)
+	probe, err := ProbeAntigravity(t.Context(), h.inv, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -434,6 +435,122 @@ func TestAntigravityProbeHandlesMissingUserGeminiDir(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(h.dir, ".gemini")); !os.IsNotExist(err) {
 		t.Fatalf("probe created .gemini under HOME: err=%v", err)
+	}
+}
+
+func TestAntigravityProbeUsesCallerRootAndPreservesCallerFiles(t *testing.T) {
+	if _, _, err := PrepareAntigravityProtocolProbe("relative-root"); !errors.Is(err, ErrAntigravityProbePrepare) {
+		t.Fatalf("PrepareAntigravityProtocolProbe(relative) err = %v, want ErrAntigravityProbePrepare", err)
+	}
+
+	root := t.TempDir()
+	callerLock := filepath.Join(root, ".linger-lock")
+	if err := os.WriteFile(callerLock, []byte("locked"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	preexisting := filepath.Join(root, "antigravity-probe")
+	if err := os.WriteFile(preexisting, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	args1, release1, err := PrepareAntigravityProtocolProbe(root)
+	if err != nil {
+		t.Fatalf("PrepareAntigravityProtocolProbe(%q) #1: %v", root, err)
+	}
+	args2, release2, err := PrepareAntigravityProtocolProbe(root)
+	if err != nil {
+		release1()
+		t.Fatalf("PrepareAntigravityProtocolProbe(%q) #2: %v", root, err)
+	}
+	if len(args1) != 4 || args1[0] != "--gemini-dir" || args1[2] != "--log-file" {
+		release1()
+		release2()
+		t.Fatalf("unexpected args1 = %v", args1)
+	}
+	if len(args2) != 4 || args2[0] != "--gemini-dir" || args2[2] != "--log-file" {
+		release1()
+		release2()
+		t.Fatalf("unexpected args2 = %v", args2)
+	}
+	probeDir1 := filepath.Dir(args1[1])
+	probeDir2 := filepath.Dir(args2[1])
+	if probeDir1 == probeDir2 {
+		release1()
+		release2()
+		t.Fatalf("concurrent probes in the same root collided on %q", probeDir1)
+	}
+	for _, probeDir := range []string{probeDir1, probeDir2} {
+		if filepath.Dir(probeDir) != root || !strings.HasPrefix(filepath.Base(probeDir), "linger-antigravity-probe-") {
+			release1()
+			release2()
+			t.Fatalf("probeDir = %q, want unique linger-antigravity-probe-* child under %q", probeDir, root)
+		}
+		for _, dir := range []string{root, probeDir, filepath.Join(probeDir, "gemini"), filepath.Join(probeDir, "workspace")} {
+			if err := privatefs.CheckPath(dir, "directory", true); err != nil {
+				release1()
+				release2()
+				t.Fatalf("privatefs check failed for %q: %v", dir, err)
+			}
+		}
+	}
+	if args1[3] != filepath.Join(probeDir1, "acp.log") || args2[3] != filepath.Join(probeDir2, "acp.log") {
+		release1()
+		release2()
+		t.Fatalf("unexpected log files: args1=%v args2=%v", args1, args2)
+	}
+
+	release1()
+	release1() // idempotent
+	if _, err := os.Stat(probeDir1); !os.IsNotExist(err) {
+		release2()
+		t.Fatalf("probeDir1 survived release: %v", err)
+	}
+	if _, err := os.Stat(probeDir2); err != nil {
+		release2()
+		t.Fatalf("releasing probeDir1 disturbed active probeDir2: %v", err)
+	}
+	release2()
+	if _, err := os.Stat(probeDir2); !os.IsNotExist(err) {
+		t.Fatalf("probeDir2 survived release: %v", err)
+	}
+	for _, preserved := range []string{callerLock, preexisting} {
+		if _, err := os.Stat(preserved); err != nil {
+			t.Fatalf("release removed caller-owned file %q in root: %v", preserved, err)
+		}
+	}
+
+	metaFile := filepath.Join(t.TempDir(), "probe-in-meta.json")
+	h := newAgyHarness(t, "turn", map[string]string{agyFakeMetaEnv: metaFile})
+	models, err := DiscoverAntigravityModels(t.Context(), h.inv, root)
+	if err != nil {
+		t.Fatalf("DiscoverAntigravityModels: %v", err)
+	}
+	if len(models.Models) != 2 {
+		t.Fatalf("models = %+v, want 2 models", models)
+	}
+	rawMeta, err := os.ReadFile(metaFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var meta struct {
+		GeminiDir string `json:"geminiDir"`
+		LogFile   string `json:"logFile"`
+	}
+	if err := json.Unmarshal(rawMeta, &meta); err != nil {
+		t.Fatal(err)
+	}
+	usedProbeDir := filepath.Dir(meta.GeminiDir)
+	if filepath.Dir(usedProbeDir) != root || !strings.HasPrefix(filepath.Base(usedProbeDir), "linger-antigravity-probe-") ||
+		meta.GeminiDir != filepath.Join(usedProbeDir, "gemini") || meta.LogFile != filepath.Join(usedProbeDir, "acp.log") {
+		t.Fatalf("probe paths = %+v, want unique linger-antigravity-probe-* subdir under %q", meta, root)
+	}
+	if _, err := os.Stat(usedProbeDir); !os.IsNotExist(err) {
+		t.Fatalf("probe subdir survived DiscoverAntigravityModels: %v", err)
+	}
+	for _, preserved := range []string{callerLock, preexisting} {
+		if _, err := os.Stat(preserved); err != nil {
+			t.Fatalf("DiscoverAntigravityModels removed caller-owned file %q in root: %v", preserved, err)
+		}
 	}
 }
 

@@ -187,6 +187,7 @@ func run(args []string) (resultErr error) {
 			Runtimes:         computer.EnabledRuntimes,
 			PreferredRuntime: computer.PreferredRuntime,
 			RuntimeHomeRoot:  filepath.Join(computer.StateDirectory, "runtime-homes"),
+			TempBase:         operationTempBase,
 			Environment:      currentProviderEnvironment(),
 		}
 	}

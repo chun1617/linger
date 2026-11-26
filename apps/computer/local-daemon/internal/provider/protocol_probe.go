@@ -36,26 +36,59 @@ type runtimeProbeOutcome struct {
 	catalog *native.ModelList
 }
 
-func probeRuntime(ctx context.Context, runtimeType, executable string, environment map[string]string, timeout time.Duration, runtimeHomeRoot ...string) runtimeProbeOutcome {
+type probeOptions struct {
+	runtimeHomeRoot string
+	tempBase        string
+}
+
+type probePreparationError struct {
+	runtimeType string
+	err         error
+}
+
+func (e *probePreparationError) Error() string {
+	if e.err == nil {
+		return "Runtime diagnostic environment could not be prepared"
+	}
+	return e.err.Error()
+}
+
+func (e *probePreparationError) Unwrap() error {
+	return e.err
+}
+
+func probeRuntime(ctx context.Context, runtimeType, executable string, environment map[string]string, timeout time.Duration, options ...probeOptions) runtimeProbeOutcome {
+	var opts probeOptions
+	if len(options) > 0 {
+		opts = options[0]
+	}
 	if runtimeType == "pi" {
 		return probePiRuntime(ctx, executable, environment, timeout)
 	}
 	policy := runtimeDetectionPolicies[runtimeType]
 	authentication := runtimeProbeOutcome{Status: "ready"}
 	if policy.authenticationBeforeProtocol && policy.authenticationProbe != nil {
-		authentication = probeRuntimeAuthentication(ctx, runtimeType, executable, environment, timeout, runtimeHomeRoot...)
+		authentication = probeRuntimeAuthentication(ctx, runtimeType, executable, environment, timeout, opts)
 		if authentication.Status != "ready" {
 			return authentication
 		}
 	}
-	if err := probeRuntimeProtocol(ctx, runtimeType, executable, environment, timeout); err != nil {
+	if err := probeRuntimeProtocol(ctx, runtimeType, executable, environment, timeout, opts.tempBase); err != nil {
 		if ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 			return runtimeProbeOutcome{Status: "error", Code: "RUNTIME_DIAGNOSTIC_FAILED", Message: "Runtime protocol handshake could not be completed within its deadline"}
+		}
+		var prepErr *probePreparationError
+		if errors.As(err, &prepErr) {
+			message := "Runtime diagnostic environment could not be prepared"
+			if prepErr.runtimeType == "antigravity" {
+				message = "Antigravity diagnostic environment could not be prepared"
+			}
+			return runtimeProbeOutcome{Status: "error", Code: "RUNTIME_DIAGNOSTIC_FAILED", Message: message}
 		}
 		return runtimeProbeOutcome{Status: "incompatible", Code: "RUNTIME_INCOMPATIBLE", Message: "Runtime protocol handshake failed"}
 	}
 	if !policy.authenticationBeforeProtocol && policy.authenticationProbe != nil {
-		authentication = probeRuntimeAuthentication(ctx, runtimeType, executable, environment, timeout, runtimeHomeRoot...)
+		authentication = probeRuntimeAuthentication(ctx, runtimeType, executable, environment, timeout, opts)
 	}
 	authentication.protocolVerified = true
 	return authentication
@@ -69,7 +102,7 @@ func codexProbeArgs() []string {
 	return native.CodexAppServerArgs()
 }
 
-func probeRuntimeProtocol(ctx context.Context, runtimeType, executable string, environment map[string]string, timeout time.Duration) error {
+func probeRuntimeProtocol(ctx context.Context, runtimeType, executable string, environment map[string]string, timeout time.Duration, tempBase string) error {
 	var args []string
 	var payload string
 	switch runtimeType {
@@ -81,11 +114,20 @@ func probeRuntimeProtocol(ctx context.Context, runtimeType, executable string, e
 		payload = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"linger-computer-doctor","title":"Linger Computer Doctor","version":"1.0.0"},"capabilities":null}}` + "\n"
 
 	case "antigravity":
-		probeArgs, release, err := native.PrepareAntigravityProtocolProbe()
+		root, releaseRoot, err := allocateAntigravityProbeRoot(tempBase)
 		if err != nil {
-			return err
+			slog.Warn("runner.runtime_probe.prepare_failed", "runtime_type", runtimeType, "error", redact.Text(err.Error()))
+			return &probePreparationError{runtimeType: runtimeType, err: err}
 		}
-		defer release()
+		probeArgs, releaseProbe, err := native.PrepareAntigravityProtocolProbe(root)
+		if err != nil {
+			releaseRoot()
+			slog.Warn("runner.runtime_probe.prepare_failed", "runtime_type", runtimeType, "error", redact.Text(err.Error()))
+			return &probePreparationError{runtimeType: runtimeType, err: err}
+		}
+		// Clean the probe subdirectory before closing the operation temp lock.
+		defer releaseRoot()
+		defer releaseProbe()
 		args = append([]string{"acp"}, probeArgs...)
 		payload = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}` + "\n"
 	case "claude":
@@ -364,17 +406,21 @@ func (b *boundedProbeBuffer) String() string {
 	return b.buffer.String()
 }
 
-func probeRuntimeAuthentication(ctx context.Context, runtimeType, executable string, environment map[string]string, timeout time.Duration, runtimeHomeRoot ...string) runtimeProbeOutcome {
+func probeRuntimeAuthentication(ctx context.Context, runtimeType, executable string, environment map[string]string, timeout time.Duration, options ...probeOptions) runtimeProbeOutcome {
+	var opts probeOptions
+	if len(options) > 0 {
+		opts = options[0]
+	}
 	if runtimeType == "codex" {
 		return probeCodexAuthentication(ctx, executable, environment, timeout)
 	}
-	outcome := runtimeDetectionPolicies[runtimeType].authenticationProbe(ctx, executable, environment, timeout)
-	if runtimeType != "claude" || outcome.Status != "ready" || len(runtimeHomeRoot) == 0 {
+	outcome := runtimeDetectionPolicies[runtimeType].authenticationProbe(ctx, executable, environment, timeout, opts.tempBase)
+	if runtimeType != "claude" || outcome.Status != "ready" || opts.runtimeHomeRoot == "" {
 		return outcome
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	err := localworkspace.VisitClaudeAuthEnvironments(probeCtx, runtimeHomeRoot[0], environment, retireClaudeResident, func(prepared map[string]string) error {
+	err := localworkspace.VisitClaudeAuthEnvironments(probeCtx, opts.runtimeHomeRoot, environment, retireClaudeResident, func(prepared map[string]string) error {
 		// The host check above already proved the executable and its login
 		// work. Only a definite logout in a Context home changes that result;
 		// a slow or unreadable probe there proves nothing either way.

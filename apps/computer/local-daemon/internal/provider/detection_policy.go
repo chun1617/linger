@@ -10,7 +10,7 @@ import (
 type runtimeDetectionPolicy struct {
 	// authenticationProbe asks the Runtime who is signed in. Nil means this
 	// Runtime has no way to tell us, and readiness rests on protocol alone.
-	authenticationProbe func(context.Context, string, map[string]string, time.Duration) runtimeProbeOutcome
+	authenticationProbe func(context.Context, string, map[string]string, time.Duration, string) runtimeProbeOutcome
 	// authenticationBeforeProtocol reaches the authentication verdict first and
 	// returns it without a handshake. Claude answers out of band, so a signed-out
 	// CLI is reported as needing a login rather than as an incompatible
@@ -22,16 +22,22 @@ type runtimeDetectionPolicy struct {
 	authenticationRefresh bool
 }
 
+func withoutTempBase(probe func(context.Context, string, map[string]string, time.Duration) runtimeProbeOutcome) func(context.Context, string, map[string]string, time.Duration, string) runtimeProbeOutcome {
+	return func(ctx context.Context, executable string, environment map[string]string, timeout time.Duration, _ string) runtimeProbeOutcome {
+		return probe(ctx, executable, environment, timeout)
+	}
+}
+
 var runtimeDetectionPolicies = map[string]runtimeDetectionPolicy{
 	"codex": {
-		authenticationProbe:   probeCodexAuthentication,
+		authenticationProbe:   withoutTempBase(probeCodexAuthentication),
 		authenticationRefresh: true,
 	},
 	"claude": {
-		authenticationProbe:          probeClaudeAuthentication,
+		authenticationProbe:          withoutTempBase(probeClaudeAuthentication),
 		authenticationBeforeProtocol: true,
 		authenticationRefresh:        true,
 	},
-	"pi":          {authenticationProbe: probePiAuthentication, authenticationRefresh: true},
+	"pi":          {authenticationProbe: withoutTempBase(probePiAuthentication), authenticationRefresh: true},
 	"antigravity": {authenticationProbe: probeAntigravityAuthentication, authenticationRefresh: true},
 }

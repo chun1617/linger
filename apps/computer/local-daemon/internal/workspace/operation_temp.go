@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/platform/privatefs"
 )
 
 type OperationTemp struct {
@@ -25,21 +27,20 @@ func PruneOperationTemps(base string, logger *slog.Logger) (int, int64, error) {
 	return removed, bytesFreed, nil
 }
 
+// PrepareOperationTemp allocates a lock-tracked, owner-only temporary directory
+// under base.
 func PrepareOperationTemp(base string) (*OperationTemp, error) {
 	if !filepath.IsAbs(base) {
 		return nil, fmt.Errorf("Operation temp base must be absolute")
 	}
-	if err := os.MkdirAll(base, 0o700); err != nil {
-		return nil, fmt.Errorf("create Operation temp base: %w", err)
-	}
-	if err := os.Chmod(base, 0o700); err != nil { //nolint:gosec // owner-only directory mode; gosec expects a file mode for Chmod
-		return nil, fmt.Errorf("protect Operation temp base: %w", err)
+	if err := privatefs.EnsureDir(base); err != nil {
+		return nil, fmt.Errorf("prepare Operation temp base: %w", err)
 	}
 	dir, err := os.MkdirTemp(base, TaskTempDirPrefix)
 	if err != nil {
 		return nil, fmt.Errorf("create Operation temp directory: %w", err)
 	}
-	if err := os.Chmod(dir, 0o700); err != nil { //nolint:gosec // owner-only directory mode; gosec expects a file mode for Chmod
+	if err := privatefs.EnsureDir(dir); err != nil {
 		_ = os.RemoveAll(dir)
 		return nil, fmt.Errorf("protect Operation temp directory: %w", err)
 	}
