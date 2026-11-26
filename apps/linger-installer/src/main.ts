@@ -28,6 +28,13 @@ export function parseInstallerArguments(args: string[]) {
     migrate?: boolean;
     stop?: boolean;
     stopLocalModels?: boolean;
+    // Setup commands the desktop runs before anything is installed.
+    runtimeStatus?: boolean;
+    prepareRuntime?: string;
+    runtimeLogin?: string;
+    deviceLogin?: boolean;
+    ownerAccount?: boolean;
+    downloadModel?: string;
   } = {
     home: lingerHome(),
   };
@@ -69,6 +76,18 @@ export function parseInstallerArguments(args: string[]) {
       options.externalComputer = true;
       continue;
     }
+    if (flag === "--runtime-status") {
+      options.runtimeStatus = true;
+      continue;
+    }
+    if (flag === "--device-login") {
+      options.deviceLogin = true;
+      continue;
+    }
+    if (flag === "--owner-account") {
+      options.ownerAccount = true;
+      continue;
+    }
     if (
       ![
         "--home",
@@ -76,6 +95,9 @@ export function parseInstallerArguments(args: string[]) {
         "--source-repo",
         "--instance",
         "--inspect-target",
+        "--prepare-runtime",
+        "--runtime-login",
+        "--download-local-model",
       ].includes(flag ?? "")
     )
       throw new Error("Invalid installer option.");
@@ -86,7 +108,19 @@ export function parseInstallerArguments(args: string[]) {
     else if (flag === "--inspect-target")
       options.inspectTarget = path.resolve(value);
     else if (flag === "--source-repo") options.sourceRepo = path.resolve(value);
-    else if (flag === "--instance") {
+    else if (flag === "--prepare-runtime" || flag === "--runtime-login") {
+      if (!["codex", "claude", "pi"].includes(value))
+        throw new Error("Invalid runtime.");
+      if (flag === "--prepare-runtime") options.prepareRuntime = value;
+      else options.runtimeLogin = value;
+    } else if (flag === "--download-local-model") {
+      if (
+        value.length > 200 ||
+        !/^[a-z0-9][a-z0-9._-]*:[A-Za-z0-9._-]+$/.test(value)
+      )
+        throw new Error("Invalid local model.");
+      options.downloadModel = value;
+    } else if (flag === "--instance") {
       if (!/^[a-z][a-z0-9-]{0,39}$/.test(value))
         throw new Error("Invalid instance name.");
       options.instanceName = value;
@@ -104,9 +138,14 @@ export function parseInstallerArguments(args: string[]) {
     !options.userKeys &&
     !options.migrate &&
     !options.stop &&
-    !options.stopLocalModels
+    !options.stopLocalModels &&
+    !setupCommand(options)
   )
     throw new Error("The installer needs a source checkout (--source-repo).");
+  if (options.deviceLogin && options.runtimeLogin !== "codex")
+    throw new Error("A device login needs --runtime-login codex.");
+  if (options.ownerAccount && !options.instanceName)
+    throw new Error("The owner account needs an instance.");
   if (options.inspectTarget && !options.inspect)
     throw new Error("An inspection target requires --inspect.");
   if (options.resume && !options.instanceName)
@@ -116,6 +155,22 @@ export function parseInstallerArguments(args: string[]) {
   if (options.stop && !options.instanceName)
     throw new Error("Stop needs an instance.");
   return options;
+}
+// The setup commands the desktop runs before anything is installed.
+function setupCommand(options: {
+  runtimeStatus?: boolean;
+  prepareRuntime?: string;
+  runtimeLogin?: string;
+  ownerAccount?: boolean;
+  downloadModel?: string;
+}): boolean {
+  return Boolean(
+    options.runtimeStatus ||
+    options.prepareRuntime ||
+    options.runtimeLogin ||
+    options.ownerAccount ||
+    options.downloadModel,
+  );
 }
 // The desktop client shows this line, so it carries the real cause; only an
 // access error points at permissions.
@@ -423,6 +478,72 @@ async function stopLocalModels(
     process.exit(outcome.failed.length ? 1 : 0),
   );
 }
+// Headless setup commands for the desktop setup page, before anything is
+// installed: JSON lines on stdout, secrets on stdin only. SIGTERM stops a
+// runtime install, sign-in or model download.
+async function runSetupCommand(
+  options: ReturnType<typeof parseInstallerArguments>,
+) {
+  const commands = await import("./server/setup-commands.js");
+  const controller = new AbortController();
+  process.once("SIGTERM", () => controller.abort());
+  const write = (line: Record<string, unknown>) =>
+    process.stdout.write(`${JSON.stringify(line)}\n`);
+  const finish = (line: Record<string, unknown>, code: number) =>
+    process.stdout.write(`${JSON.stringify(line)}\n`, () => process.exit(code));
+  try {
+    if (options.runtimeStatus) {
+      finish(await commands.runtimeStatus(options.home), 0);
+    } else if (options.prepareRuntime) {
+      const outcome = await commands.prepareSetupRuntime(
+        options.home,
+        commands.setupRuntime(options.prepareRuntime),
+        { signal: controller.signal, write },
+      );
+      finish({ outcome }, outcome.installed ? 0 : 1);
+    } else if (options.runtimeLogin) {
+      const { createInterface } = await import("node:readline");
+      await commands.setupRuntimeLogin(
+        options.home,
+        commands.setupRuntime(options.runtimeLogin),
+        {
+          signal: controller.signal,
+          write,
+          codes: createInterface({ input: process.stdin }),
+          ...(options.deviceLogin ? { method: "device" as const } : {}),
+        },
+      );
+      finish({ ended: true }, 0);
+    } else if (options.ownerAccount) {
+      let input = "";
+      for await (const chunk of process.stdin) input += String(chunk);
+      const outcome = await commands.presetOwnerAccount(
+        options.home,
+        options.instanceName!,
+        input,
+      );
+      finish(outcome, "error" in outcome ? 1 : 0);
+    } else if (options.downloadModel) {
+      const outcome = await commands.downloadLocalModel(
+        options.home,
+        commands.libraryModel(options.downloadModel),
+        { signal: controller.signal, write },
+      );
+      finish({ outcome }, outcome.state === "done" ? 0 : 1);
+    }
+  } catch (error) {
+    finish(
+      {
+        error: controller.signal.aborted
+          ? "Stopped."
+          : error instanceof Error
+            ? error.message.slice(0, 600)
+            : String(error),
+      },
+      controller.signal.aborted ? 130 : 1,
+    );
+  }
+}
 async function serve(options: ReturnType<typeof parseInstallerArguments>) {
   const server = await launchInstaller({
     ...options,
@@ -483,7 +604,15 @@ if (
   // warning on stderr would read as the reason a start failed. A skipped
   // instance is refused with its own error when a mode opens it.
   let skipped: LegacyInstanceSkipped[] = [];
-  if (options && !options.inspect && !options.stop && !options.stopLocalModels)
+  // Setup commands run before an installation; only the owner account,
+  // written into one, waits for a migration.
+  if (
+    options &&
+    !options.inspect &&
+    !options.stop &&
+    !options.stopLocalModels &&
+    (!setupCommand(options) || options.ownerAccount)
+  )
     await import("@linger/local-installation/legacy-migration")
       .then(async ({ migrateLegacyInstallation }) => {
         skipped = await migrateLegacyInstallation({ home: options!.home });
@@ -502,6 +631,7 @@ if (
       process.exit(0),
     );
   else if (options?.userKeys) await userKeys(options);
+  else if (options && setupCommand(options)) await runSetupCommand(options);
   else if (options?.byokCommand)
     await byokEndpointCommand(options, options.byokCommand);
   else if (options?.inspect) await inspect(options);
