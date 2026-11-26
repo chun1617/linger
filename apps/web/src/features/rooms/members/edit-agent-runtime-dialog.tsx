@@ -186,7 +186,7 @@ export function EditAgentRuntimeDialog({
   return (
     <ModalDialog
       onClose={onClose}
-      size="sm"
+      size="md"
       title={t(agentRuntimeMessages.title)}
       footer={
         <>
