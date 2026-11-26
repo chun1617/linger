@@ -514,3 +514,56 @@ func TestSessionCompactCodexAndClaudeSkipModelReadiness(t *testing.T) {
 		})
 	}
 }
+
+func TestInvalidateAntigravityResidentsCancelsOnlyAntigravityCompactions(t *testing.T) {
+	agySession := newFakeParkedSession(native.CompactResult{Outcome: "compacted"})
+	claudeSession := newFakeParkedSession(native.CompactResult{Outcome: "compacted"})
+	d, stream, _ := sessionCompactFixture(t, nil, nil)
+	d.takeParkedSession = func(runtimeType, contextKey string) parkedSession {
+		switch {
+		case runtimeType == "antigravity" && contextKey == "context-agy":
+			return agySession
+		case runtimeType == "claude" && contextKey == "context-claude":
+			return claudeSession
+		default:
+			return nil
+		}
+	}
+
+	agyCmd := sessionCompactCommand("compact-agy")
+	agyCmd.RuntimeType = "antigravity"
+	agyCmd.ExecutionContextKey = "context-agy"
+	claudeCmd := sessionCompactCommand("compact-claude")
+	claudeCmd.RuntimeType = "claude"
+	claudeCmd.ExecutionContextKey = "context-claude"
+
+	if err := d.handleSessionCompact(context.Background(), stream, agyCmd); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.handleSessionCompact(context.Background(), stream, claudeCmd); err != nil {
+		t.Fatal(err)
+	}
+	<-agySession.started
+	<-claudeSession.started
+
+	d.InvalidateAntigravityResidents("credentials_changed")
+
+	select {
+	case <-agySession.finished:
+	case <-time.After(5 * time.Second):
+		t.Fatal("antigravity compaction was not canceled by InvalidateAntigravityResidents")
+	}
+	if payload := waitForSessionCompacted(t, stream, "compact-agy"); payload["outcome"] != "canceled" {
+		t.Fatalf("antigravity compaction payload = %v, want canceled", payload)
+	}
+	select {
+	case <-claudeSession.finished:
+		t.Fatal("InvalidateAntigravityResidents canceled a Claude compaction")
+	default:
+	}
+
+	close(claudeSession.release)
+	if payload := waitForSessionCompacted(t, stream, "compact-claude"); payload["outcome"] != "compacted" {
+		t.Fatalf("claude compaction payload = %v, want compacted", payload)
+	}
+}

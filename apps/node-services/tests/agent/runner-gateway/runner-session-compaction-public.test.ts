@@ -297,6 +297,66 @@ describe("RunnerGateway session compaction", () => {
     }
   });
 
+  it("gates Antigravity session compaction on Local Computer 0.66.0 or newer", async () => {
+    const legacy = await connect({
+      ...compactingHello(),
+      daemon_version: "0.65.0",
+      runtimes: ["codex", "antigravity"],
+      runtime_diagnostics: runtimeDiagnostics({
+        ready: ["codex", "antigravity"],
+        link: "api",
+      }),
+    });
+    try {
+      expect(
+        legacy.gateway.supportsSessionCompaction("runner-local", "antigravity"),
+      ).toBe(false);
+      await expect(
+        legacy.gateway.compactParkedSession(target, {
+          runtimeType: "antigravity",
+          signal: new AbortController().signal,
+        }),
+      ).resolves.toMatchObject({ outcome: "no_process" });
+    } finally {
+      legacy.connection.disconnect();
+    }
+
+    const current = await connect({
+      ...compactingHello(),
+      daemon_version: "0.66.0",
+      runtimes: ["codex", "antigravity"],
+      runtime_diagnostics: runtimeDiagnostics({
+        ready: ["codex", "antigravity"],
+        link: "api",
+      }),
+    });
+    try {
+      expect(
+        current.gateway.supportsSessionCompaction(
+          "runner-local",
+          "antigravity",
+        ),
+      ).toBe(true);
+      const pending = current.gateway.compactParkedSession(target, {
+        runtimeType: "antigravity",
+        instructions: "Keep decisions",
+        signal: new AbortController().signal,
+      });
+      const command = await sentCompaction(current.peer);
+      expect(command).toMatchObject({
+        runtime_type: "antigravity",
+        instructions: "Keep decisions",
+      });
+      await compacted(current.connection, command);
+      await expect(pending).resolves.toMatchObject({
+        outcome: "compacted",
+        pre_tokens: 120_000,
+      });
+    } finally {
+      current.connection.disconnect();
+    }
+  });
+
   it("rejects the wait when the Computer disconnects", async () => {
     const { gateway, peer, connection } = await connect();
     const pending = gateway.compactParkedSession(target, {

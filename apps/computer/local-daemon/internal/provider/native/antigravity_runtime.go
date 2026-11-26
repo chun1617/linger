@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -176,6 +177,7 @@ func (r *antigravityRuntime) Start(ctx context.Context, prompt string, spec RunS
 	proc.res.bindEpoch(epoch)
 	proc.front = front
 	proc.hookEP = hookEP
+	proc.storeRoot = antigravityStoreRoot(r.profile.Env)
 	proc.releaseTemp = releaseTemp
 	var parkShape *antigravityShape
 	if parkEligible {
@@ -340,16 +342,22 @@ type antigravityTurn struct {
 	// sawActivity records whether the prompted turn observed any reasoning,
 	// tool call, or plan. Antigravity surfaces some upstream refusals as a
 	// plain agent_message_chunk followed by end_turn with no usage or activity.
-	sawActivity    bool
-	phase          string
-	ended          bool
-	wokenByUser    bool
-	steers         []*antigravitySteer
-	unregisterHook func()
-	sessionID      string
-	textID         string
-	output         strings.Builder
-	tools          map[string]BackgroundTool
+	sawActivity       bool
+	compaction        bool
+	compactStoreRoot  string
+	compactSizeBefore int64
+	stopHookBlocked   bool
+	preTokens         *int64
+	postTokens        *int64
+	phase             string
+	ended             bool
+	wokenByUser       bool
+	steers            []*antigravitySteer
+	unregisterHook    func()
+	sessionID         string
+	textID            string
+	output            strings.Builder
+	tools             map[string]BackgroundTool
 	// lastUpdate is when the prompted session last reported anything.
 	lastUpdate time.Time
 }
@@ -532,9 +540,12 @@ func (t *antigravityTurn) steer(ctx context.Context, request SteerRequest) (Stee
 	}
 }
 
-func (t *antigravityTurn) onHook(_ context.Context, req AntigravityHookRequest) AntigravityHookResponse {
+func (t *antigravityTurn) onHook(hookCtx context.Context, req AntigravityHookRequest) AntigravityHookResponse {
 	switch req.HookEventName {
 	case "PreInvocation":
+		if t.compaction {
+			return AntigravityHookResponse{}
+		}
 		t.mu.Lock()
 		if t.ended || t.runCtx.Err() != nil {
 			t.mu.Unlock()
@@ -577,40 +588,105 @@ func (t *antigravityTurn) onHook(_ context.Context, req AntigravityHookRequest) 
 		}
 		return AntigravityHookResponse{InjectSteps: steps}
 
+	case "PreToolUse":
+		if t.compaction {
+			return AntigravityHookResponse{Decision: "deny", Reason: "Tools are disabled during compaction."}
+		}
+		if t.spec.ShellTextHook != "" && runtime.GOOS != "windows" && req.ToolCall != nil {
+			toolName := strings.ToLower(strings.TrimSpace(req.ToolCall.Name))
+			if toolName == "" || toolName == "run_command" {
+				cmd, _ := req.ToolCall.Args["CommandLine"].(string)
+				if cmd == "" {
+					cmd, _ = req.ToolCall.Args["command"].(string)
+				}
+				if cmd != "" && permission.ShellTextRewritten(cmd) {
+					if t.profile.Logger != nil {
+						t.profile.Logger.Info("antigravity.hook.shell_text_denied", "session_id", req.ConversationID, "tool_name", req.ToolCall.Name)
+					}
+					return AntigravityHookResponse{Decision: "deny", Reason: permission.ShellTextMessage}
+				}
+			}
+		}
+		return AntigravityHookResponse{Decision: "allow"}
+
 	case "Stop":
-		if req.FullyIdle == nil || *req.FullyIdle {
+		if t.compaction {
+			return AntigravityHookResponse{}
+		}
+		if req.FullyIdle != nil && !*req.FullyIdle {
+			t.mu.Lock()
+			if t.ended || t.runCtx.Err() != nil {
+				t.mu.Unlock()
+				return AntigravityHookResponse{}
+			}
+			tools := t.snapshotToolsLocked()
+			hasSteers := len(t.steers) > 0
+			emitWaiting := false
+			if len(tools) > 0 {
+				if hasSteers {
+					// Wake immediately rather than advertising background idle wait when
+					// a steer is already waiting.
+				} else if t.phase != "waiting_background" {
+					t.phase = "waiting_background"
+					t.background = true
+					emitWaiting = true
+				}
+			}
+			t.mu.Unlock()
+			if len(tools) > 0 && hasSteers {
+				t.triggerWake()
+			} else if emitWaiting {
+				if t.profile.Logger != nil {
+					t.profile.Logger.Info("antigravity.hook.background_waiting", "session_id", req.ConversationID, "tool_count", len(tools))
+				}
+				t.emit(Event{
+					Kind:            EventBackgroundWaiting,
+					ObservedAt:      time.Now(),
+					BackgroundTools: tools,
+				})
+			}
 			return AntigravityHookResponse{}
 		}
 		t.mu.Lock()
-		if t.ended || t.runCtx.Err() != nil {
-			t.mu.Unlock()
+		eligible := t.spec.StopHook != nil && !t.ended && t.runCtx.Err() == nil && len(t.tools) == 0 && len(t.steers) == 0 &&
+			(req.TerminationReason == "" || req.TerminationReason == "NO_TOOL_CALL") &&
+			strings.TrimSpace(req.Error) == ""
+		// agy emits continuationActive: false even on re-entry, so guard
+		// against repeat blocking with executionNum and local turn state too.
+		stopHookActive := req.ContinuationActive || req.ExecutionNum > 0 || t.stopHookBlocked
+		stopHook := t.spec.StopHook
+		t.mu.Unlock()
+		if !eligible {
 			return AntigravityHookResponse{}
 		}
-		tools := t.snapshotToolsLocked()
-		hasSteers := len(t.steers) > 0
-		emitWaiting := false
-		if len(tools) > 0 {
-			if hasSteers {
-				// Wake immediately rather than advertising background idle wait when
-				// a steer is already waiting.
-			} else if t.phase != "waiting_background" {
-				t.phase = "waiting_background"
-				t.background = true
-				emitWaiting = true
+		stopCtx, stopCancel := context.WithCancel(hookCtx)
+		defer stopCancel()
+		stopWatcher := context.AfterFunc(t.runCtx, stopCancel)
+		defer stopWatcher()
+		decision := stopHook(stopCtx, StopHookRequest{
+			Runtime:        "antigravity",
+			StopHookActive: stopHookActive,
+		})
+		if decision.Action == "block" {
+			reason := strings.TrimSpace(decision.Reason)
+			if reason != "" {
+				t.mu.Lock()
+				if t.ended || t.runCtx.Err() != nil {
+					t.mu.Unlock()
+					return AntigravityHookResponse{}
+				}
+				t.stopHookBlocked = true
+				t.textID = ""
+				t.mu.Unlock()
+				if t.profile.Logger != nil {
+					t.profile.Logger.Info("antigravity.hook.stop_blocked",
+						"session_id", req.ConversationID,
+						"execution_num", req.ExecutionNum,
+						"stop_hook_active", stopHookActive,
+					)
+				}
+				return AntigravityHookResponse{Decision: "continue", Reason: reason}
 			}
-		}
-		t.mu.Unlock()
-		if len(tools) > 0 && hasSteers {
-			t.triggerWake()
-		} else if emitWaiting {
-			if t.profile.Logger != nil {
-				t.profile.Logger.Info("antigravity.hook.background_waiting", "session_id", req.ConversationID, "tool_count", len(tools))
-			}
-			t.emit(Event{
-				Kind:            EventBackgroundWaiting,
-				ObservedAt:      time.Now(),
-				BackgroundTools: tools,
-			})
 		}
 		return AntigravityHookResponse{}
 	}
@@ -693,6 +769,15 @@ func (t *antigravityTurn) exchange(prompt string, servers []any) Outcome {
 
 	var sessionID string
 	switch {
+	case t.compaction:
+		// Compaction runs /compact directly on the already-open session without
+		// touching its system prompt hash or model/thinking selection.
+		t.proc.mu.Lock()
+		sessionID = t.proc.sessionID
+		t.proc.mu.Unlock()
+		t.mu.Lock()
+		t.sessionID = sessionID
+		t.mu.Unlock()
 	case !t.reused || t.adopted:
 		var caps acpCapabilities
 		if !t.reused {
@@ -1071,6 +1156,7 @@ func (t *antigravityTurn) exchange(prompt string, servers []any) Outcome {
 	// Untrimmed, as the reply Agent Service reads from the stream.
 	outcome.Output = t.output.String()
 	sawActivity := t.sawActivity
+	hasUsageUpdate := t.preTokens != nil
 	t.mu.Unlock()
 	if hasUsage {
 		outcome.Usage = totalUsage
@@ -1078,7 +1164,12 @@ func (t *antigravityTurn) exchange(prompt string, servers []any) Outcome {
 	}
 	switch stopReason {
 	case "end_turn":
-		if !hasNonzeroUsage && !sawActivity {
+		inlineCompactionError := false
+		if t.compaction && !hasNonzeroUsage && !sawActivity && !hasUsageUpdate && strings.TrimSpace(outcome.Output) != "" {
+			newCP, _ := countAntigravityCheckpointsAfter(t.compactStoreRoot, sessionID, t.compactSizeBefore, maxAntigravityCheckpointBytes)
+			inlineCompactionError = newCP == 0
+		}
+		if (!t.compaction && !hasNonzeroUsage && !sawActivity) || inlineCompactionError {
 			outcome.Status = statusFailed
 			outcome.Error = strings.TrimSpace(outcome.Output)
 			if outcome.Error == "" {
@@ -1303,6 +1394,8 @@ type acpUpdate struct {
 	Status        string          `json:"status"`
 	RawInput      json.RawMessage `json:"rawInput"`
 	RawOutput     json.RawMessage `json:"rawOutput"`
+	Used          *int64          `json:"used,omitempty"`
+	Size          *int64          `json:"size,omitempty"`
 	Entries       []struct {
 		Content string `json:"content"`
 		Status  string `json:"status"`
@@ -1399,6 +1492,17 @@ func (t *antigravityTurn) update(params json.RawMessage, observed time.Time) {
 		t.toolResult(update, observed)
 	case "tool_call_update":
 		t.toolResult(update, observed)
+	case "usage_update":
+		if update.Used != nil && *update.Used > 0 {
+			t.mu.Lock()
+			if t.preTokens == nil {
+				v := *update.Used
+				t.preTokens = &v
+			}
+			v := *update.Used
+			t.postTokens = &v
+			t.mu.Unlock()
+		}
 	case "plan":
 		t.mu.Lock()
 		t.sawActivity = true
@@ -1483,9 +1587,11 @@ func (t *antigravityTurn) permission(frame acpFrame) {
 		_ = t.proc.conn.respondError(frame.ID, -32602, "invalid permission request")
 		return
 	}
-	allow := true
-	if reviewer := t.spec.PermissionReviewer; reviewer != nil {
-		allow = reviewer.Review(t.runCtx, antigravityReview(request.ToolCall, t.spec.Dir)).Decision == permission.Allow
+	allow := !t.compaction
+	if allow {
+		if reviewer := t.spec.PermissionReviewer; reviewer != nil {
+			allow = reviewer.Review(t.runCtx, antigravityReview(request.ToolCall, t.spec.Dir)).Decision == permission.Allow
+		}
 	}
 	wanted := []string{"reject_once", "reject_always"}
 	if allow {

@@ -161,12 +161,29 @@ describe("context-restart feature", () => {
 
   it("does not compact Runtimes without native compaction", () => {
     const { composed, advance, succeed, timers } = setup({
-      runtimeType: "antigravity",
+      runtimeType: "custom",
     });
     succeed();
     advance(PERIOD);
     expect(timers.set).not.toHaveBeenCalled();
     expect(composed.decideMaintenance({ kind: "idle_suspend" })).toBeNull();
+  });
+
+  it("compacts Antigravity Meta Contexts on the same schedule", () => {
+    const { composed, advance, succeed, timers, now } = setup({
+      runtimeType: "antigravity",
+    });
+    succeed();
+    expect(timers.set).toHaveBeenLastCalledWith(
+      expect.anything(),
+      IDLE_TIMER,
+      now() + PERIOD,
+    );
+    advance(PERIOD);
+    expect(composed.decideMaintenance({ kind: "idle_suspend" })).toMatchObject({
+      kind: "compact",
+      reason: "since_last_compaction",
+    });
   });
 
   it("adds the compacted notice to exactly the first new input after a compaction", () => {

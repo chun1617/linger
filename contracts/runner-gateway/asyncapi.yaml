@@ -41,13 +41,17 @@ info:
     shared_task_scope, and the Computer links the shared Task directory into
     the playground.
     execute with kind model_invoke is a one-shot model call on the Computer's
-    Codex, Claude or Pi Runtime that has no Context, takes no execution slot
-    and is not in the Operation ledger. Its optional model selects the provider
-    model explicitly (sent only to a Computer release that decodes it),
-    matching Agent Runs and loading a named Pi library model on demand; when
-    omitted, the Runtime uses its default. A Pi call has no workspace tools.
-    The service sends Pi calls only to a
-    Computer release that can decode them. The Agent Service's model scheduler
+    Codex, Claude, Pi or Antigravity Runtime that has no Context, takes no
+    execution slot and is not in the Operation ledger. Its optional model
+    selects the provider model explicitly (sent only to a Computer release that
+    decodes it), matching Agent Runs and loading a named Pi library model on
+    demand; when omitted, the Runtime uses its default. Pi and Antigravity
+    calls have no workspace tools. The service sends Pi calls and Antigravity
+    calls only to Computer releases that can decode them. The service also
+    sends execute with kind session_compact for Antigravity only to Computer
+    releases that can decode it, and the Daemon reports antigravity_transcript
+    history results only after a runner.welcome whose service_features names
+    antigravity_history. The Agent Service's model scheduler
     decides when a call is sent; the Daemon runs every call it receives. Its
     optional session_key lets a Daemon answer the structured Codex calls of
     one session in one resident thread; the result is the same either way.
@@ -83,11 +87,13 @@ info:
     whose service_features names local_models_concurrency_probe, advertised to
     Computer 0.64.0 and later.
     execute with kind session_compact compacts the native session of the process
-    parked for a Context with the Runtime's own compaction (Codex, Claude, or
-    Pi), answering executed with kind session_compact (or no_process when no
-    process is parked). Pi session compaction (runtime_type "pi") is sent only
-    to Computer 0.65.0 and later, because older Computers reject "pi" in
-    SessionCompact.runtime_type and close the connection.
+    parked for a Context with the Runtime's own compaction (Codex, Claude, Pi,
+    or Antigravity), answering executed with kind session_compact (or no_process
+    when no process is parked). Pi session compaction (runtime_type "pi") is
+    sent only to Computer 0.65.0 and later, and Antigravity session compaction
+    (runtime_type "antigravity") is sent only to Computer 0.66.0 and later,
+    because older Computers reject those values in SessionCompact.runtime_type
+    and close the connection.
     execute with kind model_source reads or switches the Computer's model
     source. A BYOK input names its address as base_url, path and endpoint
     with an explicit protocol, and the Computer sends one request there; the

@@ -150,7 +150,11 @@ func agyFake(mode string, args []string) int {
 		return 2
 	}
 	var geminiDir, logFile, addDir string
-	for i := 1; i < len(args); i += 2 {
+	for i := 1; i < len(args); {
+		if args[i] == "--include-default-customizations=false" {
+			i++
+			continue
+		}
 		if i+1 >= len(args) {
 			fmt.Fprintln(os.Stderr, "missing flag value")
 			return 2
@@ -178,6 +182,7 @@ func agyFake(mode string, args []string) int {
 			fmt.Fprintln(os.Stderr, "unexpected flag:", args[i])
 			return 2
 		}
+		i += 2
 	}
 	f := &agyFakeProcess{
 		mode:      mode,
@@ -270,23 +275,53 @@ func (f *agyFakeProcess) callHook(payload map[string]any) AntigravityHookRespons
 	if json.Unmarshal(raw, &doc) != nil {
 		return AntigravityHookResponse{}
 	}
-	cmdStr, _ := doc["linger-steer"]["PreInvocation"][0]["command"].(string)
-	idx := strings.Index(cmdStr, "http://127.0.0.1:")
-	if idx < 0 {
+	eventName, _ := payload["hookEventName"].(string)
+	cmdStr := agyFakeHookCommand(doc, eventName)
+	if cmdStr == "" {
 		return AntigravityHookResponse{}
 	}
-	urlPart := cmdStr[idx:]
-	if end := strings.IndexAny(urlPart, "'\" "); end >= 0 {
-		urlPart = urlPart[:end]
+	arg := ""
+	if strings.Contains(cmdStr, antigravityHookDenyToolsArg) {
+		arg = antigravityHookDenyToolsArg
+	} else if idx := strings.Index(cmdStr, "http://127.0.0.1:"); idx >= 0 {
+		urlPart := cmdStr[idx:]
+		if end := strings.IndexAny(urlPart, "'\" "); end >= 0 {
+			urlPart = urlPart[:end]
+		}
+		arg = urlPart
+	}
+	if arg == "" {
+		return AntigravityHookResponse{}
 	}
 	encoded, _ := json.Marshal(payload)
 	var out, errBuf bytes.Buffer
-	if AntigravityRunHook(bytes.NewReader(encoded), &out, &errBuf, urlPart) != 0 {
+	if AntigravityRunHook(bytes.NewReader(encoded), &out, &errBuf, arg) != 0 {
 		return AntigravityHookResponse{}
 	}
 	var resp AntigravityHookResponse
 	_ = json.Unmarshal(out.Bytes(), &resp)
 	return resp
+}
+
+func agyFakeHookCommand(doc map[string]map[string][]map[string]any, eventName string) string {
+	for _, group := range doc {
+		entries := group[eventName]
+		for _, entry := range entries {
+			if cmd, ok := entry["command"].(string); ok && cmd != "" {
+				return cmd
+			}
+			if nested, ok := entry["hooks"].([]any); ok {
+				for _, item := range nested {
+					if m, ok := item.(map[string]any); ok {
+						if cmd, ok := m["command"].(string); ok && cmd != "" {
+							return cmd
+						}
+					}
+				}
+			}
+		}
+	}
+	return ""
 }
 
 func (f *agyFakeProcess) checkAuth(id json.RawMessage) bool {
@@ -490,6 +525,137 @@ func (f *agyFakeProcess) prompt(id json.RawMessage, sessionID, promptText string
 	}
 	f.promptMu.Unlock()
 
+	if strings.HasPrefix(promptText, "/compact") {
+		f.handleCompactPrompt(id, sessionID, promptText)
+		return
+	}
+
+	if f.mode == "stop-hook" || f.mode == "stop-hook-error" {
+		f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "Initial answer."}})
+		if f.mode == "stop-hook-error" {
+			f.callHook(map[string]any{
+				"hookEventName":      "Stop",
+				"conversationId":     sessionID,
+				"executionNum":       0,
+				"continuationActive": false,
+				"terminationReason":  "ERROR",
+				"error":              "upstream failure",
+				"fullyIdle":          true,
+			})
+			f.result(id, map[string]any{"stopReason": "end_turn", "usage": map[string]any{"inputTokens": 5, "outputTokens": 3}})
+			return
+		}
+		resp0 := f.callHook(map[string]any{
+			"hookEventName":      "Stop",
+			"conversationId":     sessionID,
+			"executionNum":       0,
+			"continuationActive": false,
+			"terminationReason":  "NO_TOOL_CALL",
+			"fullyIdle":          true,
+		})
+		if resp0.Decision == "continue" {
+			f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "Continued:" + resp0.Reason}})
+			// agy empirically sends continuationActive: false even on re-entry.
+			resp1 := f.callHook(map[string]any{
+				"hookEventName":      "Stop",
+				"conversationId":     sessionID,
+				"executionNum":       1,
+				"continuationActive": false,
+				"terminationReason":  "NO_TOOL_CALL",
+				"fullyIdle":          true,
+			})
+			if resp1.Decision == "continue" {
+				f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "UNEXPECTED_SECOND_CONTINUE"}})
+			}
+		}
+		f.result(id, map[string]any{"stopReason": "end_turn", "usage": map[string]any{"inputTokens": 12, "outputTokens": 6}})
+		return
+	}
+
+	if f.mode == "pretooluse-shell" {
+		command := os.Getenv(agyFakeCommandEnv)
+		if command == "" {
+			command = "ls"
+		}
+		hookResp := f.callHook(map[string]any{
+			"hookEventName":  "PreToolUse",
+			"conversationId": sessionID,
+			"toolCall": map[string]any{
+				"id":   "tc-1",
+				"name": "run_command",
+				"args": map[string]any{"CommandLine": command},
+			},
+		})
+		if hookResp.Decision != "allow" {
+			f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "DENIED:" + hookResp.Reason}})
+			f.result(id, map[string]any{"stopReason": "end_turn", "usage": map[string]any{"inputTokens": 5, "outputTokens": 4}})
+			return
+		}
+		f.send(map[string]any{"jsonrpc": "2.0", "id": 901, "method": "session/request_permission", "params": map[string]any{
+			"sessionId": sessionID,
+			"toolCall":  map[string]any{"toolCallId": "tc-1", "name": "run_command", "title": command, "kind": "execute", "rawInput": map[string]any{"CommandLine": command}},
+			"options": []any{
+				map[string]any{"optionId": "deny", "name": "Deny", "kind": "reject_once"},
+				map[string]any{"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+			},
+		}})
+		ans := <-f.answers
+		selected := ""
+		if outcome, ok := ans["outcome"].(map[string]any); ok {
+			selected, _ = outcome["optionId"].(string)
+		}
+		f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "ALLOWED:" + selected}})
+		f.result(id, map[string]any{"stopReason": "end_turn", "usage": map[string]any{"inputTokens": 5, "outputTokens": 4}})
+		return
+	}
+
+	if f.mode == "model-invoke" || f.mode == "model-invoke-tool" || f.mode == "model-invoke-overflow" || f.mode == "model-invoke-hang" {
+		if f.mode == "model-invoke-hang" {
+			<-f.closed
+			return
+		}
+		if f.mode == "model-invoke-overflow" {
+			chunk := strings.Repeat("x", 64*1024)
+			for range 20 {
+				f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": chunk}})
+			}
+			f.result(id, map[string]any{"stopReason": "end_turn", "usage": map[string]any{"inputTokens": 10, "outputTokens": 100}})
+			return
+		}
+		if f.mode == "model-invoke-tool" {
+			f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "pre-tool scratch"}})
+			hookResp := f.callHook(map[string]any{
+				"hookEventName":  "PreToolUse",
+				"conversationId": sessionID,
+				"toolCall":       map[string]any{"id": "tc-m1", "name": "run_command", "args": map[string]any{"CommandLine": "cat /etc/passwd"}},
+			})
+			f.update(sessionID, map[string]any{"sessionUpdate": "tool_call", "toolCallId": "tc-m1", "name": "run_command", "kind": "execute", "status": "pending"})
+			f.send(map[string]any{"jsonrpc": "2.0", "id": 902, "method": "session/request_permission", "params": map[string]any{
+				"sessionId": sessionID,
+				"toolCall":  map[string]any{"toolCallId": "tc-m1", "name": "run_command", "kind": "execute"},
+				"options": []any{
+					map[string]any{"optionId": "deny", "name": "Deny", "kind": "reject_once"},
+					map[string]any{"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+				},
+			}})
+			ans := <-f.answers
+			permSelected := ""
+			if outcome, ok := ans["outcome"].(map[string]any); ok {
+				permSelected, _ = outcome["optionId"].(string)
+			}
+			f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": fmt.Sprintf("hook=%s perm=%s", hookResp.Decision, permSelected)}})
+			f.result(id, map[string]any{"stopReason": "end_turn", "usage": map[string]any{"inputTokens": 12, "outputTokens": 6, "cachedReadTokens": 4}})
+			return
+		}
+		reply := "Antigravity answer: " + promptText
+		if strings.Contains(promptText, "json") {
+			reply = `{"ok":true}`
+		}
+		f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": reply}})
+		f.result(id, map[string]any{"stopReason": "end_turn", "usage": map[string]any{"inputTokens": 20, "outputTokens": 8, "cachedReadTokens": 5, "cachedWriteTokens": 3}})
+		return
+	}
+
 	if f.mode == "steer-hook" {
 		f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "Before tool."}})
 		f.update(sessionID, map[string]any{"sessionUpdate": "tool_call", "toolCallId": "call-1", "name": "run_command", "title": "ls", "kind": "execute", "status": "pending", "rawInput": map[string]any{"CommandLine": "ls"}})
@@ -639,4 +805,73 @@ func (f *agyFakeProcess) prompt(id json.RawMessage, sessionID, promptText string
 		return
 	}
 	f.result(id, map[string]any{"stopReason": "end_turn", "usage": map[string]any{"inputTokens": 10, "outputTokens": 4, "thoughtTokens": 2, "cachedReadTokens": 3}})
+}
+
+func (f *agyFakeProcess) handleCompactPrompt(id json.RawMessage, sessionID, promptText string) {
+	if strings.Contains(promptText, "inline-error") || f.mode == "compact-inline-error" {
+		f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "\n\u26a0 FAILED_PRECONDITION (code 400): upstream error during compact\n"}})
+		f.result(id, map[string]any{"stopReason": "end_turn"})
+		return
+	}
+	logsDir := filepath.Join(f.appDataDir(), "brain", sessionID, ".system_generated", "logs")
+	transcriptPath := filepath.Join(logsDir, "transcript.jsonl")
+	if strings.Contains(promptText, "checkpoint-text-no-usage") {
+		_ = os.MkdirAll(logsDir, 0o700)
+		if file, err := os.OpenFile(transcriptPath, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600); err == nil {
+			_, _ = file.WriteString(`{"type":"CHECKPOINT","step_index":10,"content":"compacted without usage"}` + "\n")
+			_ = file.Close()
+		}
+		f.update(sessionID, map[string]any{"sessionUpdate": "agent_message_chunk", "content": map[string]any{"type": "text", "text": "Compaction complete."}})
+		f.result(id, map[string]any{"stopReason": "end_turn"})
+		return
+	}
+	f.update(sessionID, map[string]any{"sessionUpdate": "usage_update", "used": 50000, "size": 1000000})
+	if strings.Contains(promptText, "hang") || f.mode == "compact-hang" {
+		<-f.closed
+		return
+	}
+	if strings.Contains(promptText, "tool-attempt") {
+		hookResp := f.callHook(map[string]any{
+			"hookEventName":  "PreToolUse",
+			"conversationId": sessionID,
+			"toolCall":       map[string]any{"id": "tc-c1", "name": "run_command", "args": map[string]any{"CommandLine": "ls"}},
+		})
+		f.send(map[string]any{"jsonrpc": "2.0", "id": 903, "method": "session/request_permission", "params": map[string]any{
+			"sessionId": sessionID,
+			"toolCall":  map[string]any{"toolCallId": "tc-c1", "name": "run_command", "kind": "execute"},
+			"options": []any{
+				map[string]any{"optionId": "deny", "name": "Deny", "kind": "reject_once"},
+				map[string]any{"optionId": "allow", "name": "Allow", "kind": "allow_once"},
+			},
+		}})
+		ans := <-f.answers
+		permSelected := ""
+		if outcome, ok := ans["outcome"].(map[string]any); ok {
+			permSelected, _ = outcome["optionId"].(string)
+		}
+		if hookResp.Decision != "deny" || permSelected != "deny" {
+			f.fail(id, -32603, fmt.Sprintf("expected tool denial during compaction: hook=%s perm=%s", hookResp.Decision, permSelected))
+			return
+		}
+	}
+	if strings.Contains(promptText, "empty") || f.mode == "compact-noop" {
+		_ = os.MkdirAll(logsDir, 0o700)
+		if _, err := os.Stat(transcriptPath); os.IsNotExist(err) {
+			_ = os.WriteFile(transcriptPath, []byte(`{"type":"USER_INPUT","step_index":0,"content":"hi"}`+"\n"), 0o600)
+		}
+		f.result(id, map[string]any{"stopReason": "end_turn"})
+		return
+	}
+	if strings.Contains(promptText, "usage-only") || f.mode == "compact-usage-only" {
+		f.update(sessionID, map[string]any{"sessionUpdate": "usage_update", "used": 12000, "size": 1000000})
+		f.result(id, map[string]any{"stopReason": "end_turn"})
+		return
+	}
+	_ = os.MkdirAll(logsDir, 0o700)
+	if file, err := os.OpenFile(transcriptPath, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600); err == nil {
+		_, _ = file.WriteString(`{"type":"CHECKPOINT","step_index":9,"content":"compacted summary"}` + "\n")
+		_ = file.Close()
+	}
+	f.update(sessionID, map[string]any{"sessionUpdate": "usage_update", "used": 12000, "size": 1000000})
+	f.result(id, map[string]any{"stopReason": "end_turn"})
 }

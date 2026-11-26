@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -22,17 +23,33 @@ import (
 
 // AntigravityHookTimeout bounds one managed Antigravity hook invocation in
 // hooks.json and in the forwarding subcommand.
-const AntigravityHookTimeout = 10 * time.Second
+const AntigravityHookTimeout = 15 * time.Second
 
-const maxAntigravityHookBytes = 1 << 20
+const (
+	maxAntigravityHookBytes     = 1 << 20
+	antigravityHookDenyToolsArg = "--deny-tools"
+)
+
+// AntigravityHookToolCall holds the tool call details Antigravity passes to
+// PreToolUse hooks.
+type AntigravityHookToolCall struct {
+	ID   string         `json:"id,omitempty"`
+	Name string         `json:"name,omitempty"`
+	Args map[string]any `json:"args,omitempty"`
+}
 
 // AntigravityHookRequest holds the fields Antigravity passes on stdin to
-// PreInvocation and Stop hooks that the Daemon consumes.
+// PreInvocation, PreToolUse, and Stop hooks that the Daemon consumes.
 type AntigravityHookRequest struct {
-	HookEventName  string `json:"hookEventName"`
-	ConversationID string `json:"conversationId"`
-	InvocationNum  int    `json:"invocationNum"`
-	FullyIdle      *bool  `json:"fullyIdle,omitempty"`
+	HookEventName      string                   `json:"hookEventName"`
+	ConversationID     string                   `json:"conversationId"`
+	InvocationNum      int                      `json:"invocationNum"`
+	ExecutionNum       int                      `json:"executionNum"`
+	FullyIdle          *bool                    `json:"fullyIdle,omitempty"`
+	TerminationReason  string                   `json:"terminationReason,omitempty"`
+	Error              string                   `json:"error,omitempty"`
+	ContinuationActive bool                     `json:"continuationActive,omitempty"`
+	ToolCall           *AntigravityHookToolCall `json:"toolCall,omitempty"`
 }
 
 // AntigravityInjectStep injects one step before Antigravity's next model
@@ -43,6 +60,8 @@ type AntigravityInjectStep struct {
 
 // AntigravityHookResponse is the JSON payload returned to Antigravity on stdout.
 type AntigravityHookResponse struct {
+	Decision    string                  `json:"decision,omitempty"`
+	Reason      string                  `json:"reason,omitempty"`
 	InjectSteps []AntigravityInjectStep `json:"injectSteps,omitempty"`
 }
 
@@ -221,12 +240,39 @@ func (e *AntigravityHookEndpoint) Register(sessionID string, handler Antigravity
 	}
 }
 
+func writeAntigravityHookFailOpen(w io.Writer, hookEventName string) {
+	// PreToolUse treats an empty `{}` object as a denial in agy, so failing
+	// open requires an explicit allow decision.
+	if hookEventName == "PreToolUse" {
+		_, _ = io.WriteString(w, `{"decision":"allow"}`)
+		return
+	}
+	_, _ = io.WriteString(w, "{}")
+}
+
 func (e *AntigravityHookEndpoint) serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	raw, readErr := io.ReadAll(io.LimitReader(r.Body, maxAntigravityHookBytes+1))
 	var req AntigravityHookRequest
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxAntigravityHookBytes)).Decode(&req); err != nil || req.ConversationID == "" {
-		slog.Warn("antigravity.hook.invalid", "error", err, "has_conversation_id", req.ConversationID != "")
-		_, _ = io.WriteString(w, "{}")
+	var decodeErr error
+	if readErr != nil || len(raw) > maxAntigravityHookBytes {
+		decodeErr = errors.New("hook request body exceeds limit")
+	} else {
+		decodeErr = json.Unmarshal(raw, &req)
+		if decodeErr != nil {
+			var meta struct {
+				HookEventName string `json:"hookEventName"`
+			}
+			_ = json.Unmarshal(raw, &meta)
+			req.HookEventName = meta.HookEventName
+		}
+	}
+	if req.HookEventName == "" {
+		req.HookEventName = r.URL.Query().Get("event")
+	}
+	if decodeErr != nil || req.ConversationID == "" {
+		slog.Warn("antigravity.hook.invalid", "error", decodeErr, "has_conversation_id", req.ConversationID != "")
+		writeAntigravityHookFailOpen(w, req.HookEventName)
 		return
 	}
 	e.mu.Lock()
@@ -234,32 +280,23 @@ func (e *AntigravityHookEndpoint) serve(w http.ResponseWriter, r *http.Request) 
 	e.mu.Unlock()
 	if entry == nil {
 		slog.Warn("antigravity.hook.unmatched", "hook_event_name", req.HookEventName, "conversation_id", req.ConversationID)
-		_, _ = io.WriteString(w, "{}")
+		writeAntigravityHookFailOpen(w, req.HookEventName)
 		return
 	}
 	resp := entry.handler(r.Context(), req)
+	if req.HookEventName == "PreToolUse" && resp.Decision == "" {
+		resp.Decision = "allow"
+	}
 	encoded, err := json.Marshal(resp)
 	if err != nil || len(encoded) == 0 {
-		_, _ = io.WriteString(w, "{}")
+		writeAntigravityHookFailOpen(w, req.HookEventName)
 		return
 	}
 	_, _ = w.Write(encoded)
 }
 
 func writeAntigravityHooksFile(path, daemonExecutable, endpointURL string) error {
-	cmd := antigravityHookCommand(daemonExecutable, endpointURL)
-	timeoutSeconds := int(AntigravityHookTimeout / time.Second)
-	handler := []any{map[string]any{
-		"type":    "command",
-		"command": cmd,
-		"timeout": timeoutSeconds,
-	}}
-	doc := map[string]any{
-		"linger-steer": map[string]any{
-			"PreInvocation": handler,
-			"Stop":          handler,
-		},
-	}
+	doc := antigravityHooksDocument(runtime.GOOS, daemonExecutable, endpointURL)
 	encoded, err := json.MarshalIndent(doc, "", "  ")
 	if err != nil {
 		return err
@@ -267,31 +304,99 @@ func writeAntigravityHooksFile(path, daemonExecutable, endpointURL string) error
 	return os.WriteFile(path, append(encoded, '\n'), 0o600)
 }
 
-func antigravityHookCommand(daemonExecutable, endpointURL string) string {
-	return quoteAntigravityHookArg(daemonExecutable) + " antigravity-hook " + quoteAntigravityHookArg(endpointURL)
+func antigravityHooksDocument(goos, daemonExecutable, endpointURL string) map[string]any {
+	cmd := antigravityHookCommandForOS(goos, daemonExecutable, endpointURL)
+	timeoutSeconds := int(AntigravityHookTimeout / time.Second)
+	handler := []any{map[string]any{
+		"type":    "command",
+		"command": cmd,
+		"timeout": timeoutSeconds,
+	}}
+	group := map[string]any{
+		"PreInvocation": handler,
+		"Stop":          handler,
+	}
+	// Windows runs PowerShell where ShellTextHook is inactive; omitting
+	// resident PreToolUse avoids spawning a hook subprocess on every command,
+	// while compaction still denies tools via ACP session/request_permission.
+	if goos != "windows" {
+		preToolUseCmd := antigravityHookCommandForOS(goos, daemonExecutable, endpointURL+"?event=PreToolUse")
+		group["PreToolUse"] = []any{
+			map[string]any{
+				"matcher": "run_command",
+				"hooks": []any{map[string]any{
+					"type":    "command",
+					"command": preToolUseCmd,
+					"timeout": timeoutSeconds,
+				}},
+			},
+		}
+	}
+	return map[string]any{
+		"linger-steer": group,
+	}
 }
 
-func quoteAntigravityHookArg(value string) string {
-	if runtime.GOOS == "windows" {
+func antigravityHookURLIsPreToolUse(rawURL string) bool {
+	parsed, err := url.Parse(rawURL)
+	return err == nil && parsed.Query().Get("event") == "PreToolUse"
+}
+
+func antigravityHookCommand(daemonExecutable, endpointURL string) string {
+	return antigravityHookCommandForOS(runtime.GOOS, daemonExecutable, endpointURL)
+}
+
+func antigravityHookCommandForOS(goos, daemonExecutable, endpointURL string) string {
+	args := quoteAntigravityHookArgForOS(goos, daemonExecutable) + " antigravity-hook " + quoteAntigravityHookArgForOS(goos, endpointURL)
+	if goos == "windows" {
+		// Leading `call ` stops Windows `cmd /c` from stripping outer quotes
+		// when the command starts and ends with `"`, keeping paths with spaces
+		// or parentheses and URLs containing `=` intact.
+		return "call " + args
+	}
+	return args
+}
+
+func quoteAntigravityHookArgForOS(goos, value string) string {
+	if goos == "windows" {
 		return `"` + strings.ReplaceAll(value, `"`, `\"`) + `"`
 	}
 	return "'" + strings.ReplaceAll(value, "'", `'\''`) + "'"
 }
 
 // AntigravityRunHook is the `antigravity-hook` subcommand invoked by `agy`: it
-// forwards hook stdin to endpointURL and writes the JSON response to stdout.
-// Any failure fails open with `{}\n` and exit status 0 so Antigravity turns
-// are never wedged by a hook error.
+// forwards hook stdin to endpointURL and writes the JSON response to stdout, or
+// denies every tool call when invoked with `--deny-tools`. Any forwarding
+// failure fails open with `{"decision":"allow"}\n` for PreToolUse and `{}\n`
+// otherwise, with exit status 0 so Antigravity turns are never wedged.
 func AntigravityRunHook(stdin io.Reader, stdout, _ io.Writer, endpointURL string) int {
+	if endpointURL == antigravityHookDenyToolsArg {
+		_, _ = io.Copy(io.Discard, io.LimitReader(stdin, maxAntigravityHookBytes))
+		_, _ = io.WriteString(stdout, `{"decision":"deny","reason":"Tools are disabled for this model invocation."}`+"\n")
+		return 0
+	}
+	input, readErr := io.ReadAll(io.LimitReader(stdin, maxAntigravityHookBytes+1))
 	failOpen := func() int {
+		if antigravityHookURLIsPreToolUse(endpointURL) {
+			_, _ = io.WriteString(stdout, `{"decision":"allow"}`+"\n")
+			return 0
+		}
+		if readErr == nil && len(input) <= maxAntigravityHookBytes {
+			var meta struct {
+				HookEventName string `json:"hookEventName"`
+			}
+			if json.Unmarshal(input, &meta) == nil && meta.HookEventName == "PreToolUse" {
+				_, _ = io.WriteString(stdout, `{"decision":"allow"}`+"\n")
+				return 0
+			}
+		}
 		_, _ = io.WriteString(stdout, "{}\n")
 		return 0
 	}
-	if !strings.HasPrefix(endpointURL, "http://127.0.0.1:") {
+	if readErr != nil || len(input) > maxAntigravityHookBytes {
 		return failOpen()
 	}
-	input, err := io.ReadAll(io.LimitReader(stdin, maxAntigravityHookBytes+1))
-	if err != nil || len(input) > maxAntigravityHookBytes {
+	if !strings.HasPrefix(endpointURL, "http://127.0.0.1:") {
 		return failOpen()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), AntigravityHookTimeout-2*time.Second)

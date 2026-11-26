@@ -1,13 +1,22 @@
 package native
 
 import (
+	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"strings"
 
 	"github.com/google/uuid"
+
+	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/linger/runtimehistory"
+	localworkspace "github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/workspace"
 )
+
+const maxAntigravityCheckpointBytes = 64 << 20
 
 // CompactResult is what one Runtime compaction of a parked session did.
 type CompactResult struct {
@@ -18,14 +27,15 @@ type CompactResult struct {
 	Reason    string
 }
 
-// ParkedSession is a parked Codex, Claude, or Pi process taken out of its
-// resident table for one compaction, so no Run can take it meanwhile.
+// ParkedSession is a parked Codex, Claude, Pi, or Antigravity process taken out
+// of its resident table for one compaction, so no Run can take it meanwhile.
 type ParkedSession struct {
-	codex  *codexProcess
-	claude *claudeProcess
-	pi     *piProcess
-	fence  releaseFence
-	logger *slog.Logger
+	codex       *codexProcess
+	claude      *claudeProcess
+	pi          *piProcess
+	antigravity *acpProcess
+	fence       releaseFence
+	logger      *slog.Logger
 }
 
 // TakeParkedSession takes the process parked for an execution Context, or
@@ -41,6 +51,8 @@ func TakeParkedSession(runtimeType, contextKey string) *ParkedSession {
 		session.claude, session.fence, taken = claudeResidents.takeContext(contextKey, session.logger)
 	case "pi":
 		session.pi, session.fence, taken = piResidents.takeContext(contextKey, session.logger)
+	case "antigravity":
+		session.antigravity, session.fence, taken = antigravityResidents.takeContext(contextKey, session.logger)
 	}
 	if !taken {
 		return nil
@@ -64,16 +76,20 @@ func (s *ParkedSession) CompactWithPrepare(ctx context.Context, instructions str
 	var status, reason string
 	var compactions int64
 	var preTokens *int64
-	if s.codex != nil {
+	switch {
+	case s.codex != nil:
 		status, reason, compactions = s.compactCodex(ctx)
-	} else {
+	case s.antigravity != nil:
+		status, reason, compactions, preTokens = s.compactAntigravity(ctx, instructions)
+	default:
 		status, reason, compactions, preTokens = s.compactClaude(ctx, instructions)
 	}
 	switch {
 	case status == statusCompleted && compactions > 0:
 		return CompactResult{Outcome: "compacted", PreTokens: preTokens}
-	case status == statusCompleted && s.claude != nil:
-		// Claude answers a session too short to compact without a boundary.
+	case status == statusCompleted && (s.claude != nil || s.antigravity != nil):
+		// Claude and Antigravity answer a session too short to compact without
+		// recording a compaction boundary.
 		return CompactResult{Outcome: "nothing_to_compact"}
 	case status == statusCompleted:
 		return CompactResult{Outcome: "failed", Reason: "Codex ended the compaction turn without compacting"}
@@ -175,4 +191,108 @@ func (s *ParkedSession) compactClaude(ctx context.Context, instructions string) 
 		compactions = *out.CompactionCount
 	}
 	return out.Status, out.Error, compactions, turn.preTokens
+}
+
+// compactAntigravity submits /compact as a turn of the parked ACP session.
+// turn.drive parks the process back cleanly on statusCompleted or retires and
+// stops it before closing turn.outcome on any error or cancellation.
+func (s *ParkedSession) compactAntigravity(ctx context.Context, instructions string) (status, reason string, compactions int64, preTokens *int64) {
+	p := s.antigravity
+	p.mu.Lock()
+	sessionID := p.sessionID
+	storeRoot := p.storeRoot
+	p.mu.Unlock()
+	if sessionID == "" || !p.alive() {
+		antigravityResidents.retire(p)
+		return statusFailed, "Antigravity process ended before compaction", 0, nil
+	}
+	if storeRoot == "" {
+		storeRoot, _ = localworkspace.AntigravitySourceHome(nil)
+	}
+	sizeBefore, _ := antigravityTranscriptSize(storeRoot, sessionID)
+	compactPrompt := strings.TrimSpace("/compact " + strings.TrimSpace(instructions))
+	runCtx, runCancel := context.WithCancel(ctx)
+	turn := newAntigravityTurn(runCtx, runCancel, Profile{Logger: s.logger}, RunSpec{}, p, true, false, s.fence, p.shape)
+	turn.compaction = true
+	turn.compactStoreRoot = storeRoot
+	turn.compactSizeBefore = sizeBefore
+	if err := p.bind(turn); err != nil {
+		runCancel()
+		antigravityResidents.retire(p)
+		return statusFailed, "Antigravity process ended before compaction", 0, nil
+	}
+	go turn.drive(compactPrompt, nil)
+	for range turn.events {
+	}
+	out := <-turn.outcome
+	turn.mu.Lock()
+	preTokens = turn.preTokens
+	postTokens := turn.postTokens
+	turn.mu.Unlock()
+	if out.Status == statusCompleted {
+		newCheckpoints, checked := countAntigravityCheckpointsAfter(storeRoot, sessionID, sizeBefore, maxAntigravityCheckpointBytes)
+		switch {
+		case newCheckpoints > 0:
+			compactions = newCheckpoints
+		case checked:
+			compactions = 0
+		case preTokens != nil && postTokens != nil && *postTokens < *preTokens:
+			compactions = 1
+		default:
+			compactions = 0
+		}
+	}
+	return out.Status, out.Error, compactions, preTokens
+}
+
+// antigravityTranscriptSize returns the current byte size of the conversation's
+// transcript without following symlinks or escaping the Antigravity store.
+func antigravityTranscriptSize(storeRoot, sessionID string) (int64, bool) {
+	file, info, err := runtimehistory.OpenAntigravityTranscript(storeRoot, sessionID)
+	if err != nil {
+		return 0, false
+	}
+	_ = file.Close()
+	return info.Size(), true
+}
+
+// countAntigravityCheckpointsAfter counts valid JSONL CHECKPOINT records
+// appended after byte offset without following symlinks or escaping the store.
+// It returns (0, false) if the appended delta exceeds maxBytes so callers fall
+// back to usage_update instead of misclassifying compaction as a no-op.
+func countAntigravityCheckpointsAfter(storeRoot, sessionID string, offset, maxBytes int64) (int64, bool) {
+	file, info, err := runtimehistory.OpenAntigravityTranscript(storeRoot, sessionID)
+	if err != nil {
+		return 0, false
+	}
+	defer file.Close()
+	start := offset
+	if start < 0 || info.Size() < start {
+		start = 0
+	}
+	delta := info.Size() - start
+	if delta == 0 {
+		return 0, true
+	}
+	if delta > maxBytes {
+		return 0, false
+	}
+	reader := bufio.NewReader(io.NewSectionReader(file, start, delta))
+	var count int64
+	for {
+		line, readErr := reader.ReadBytes('\n')
+		trimmed := bytes.TrimSpace(line)
+		if len(trimmed) > 0 {
+			var record struct {
+				Type string `json:"type"`
+			}
+			if json.Unmarshal(trimmed, &record) == nil && record.Type == "CHECKPOINT" {
+				count++
+			}
+		}
+		if readErr != nil {
+			break
+		}
+	}
+	return count, true
 }
