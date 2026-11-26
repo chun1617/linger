@@ -5,15 +5,12 @@ import { Link } from "react-router";
 import {
   AiBrain01Icon,
   ArrowRight01Icon,
-  CommandLineIcon,
-  Idea01Icon,
   LaptopIcon,
-  SparklesIcon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 
 import { Button } from "@/components/ui/button";
-import { Icon, type IconSvgElement } from "@/components/ui/icon";
+import { Icon } from "@/components/ui/icon";
 import { ModalDialog } from "@/components/ui/modal-dialog";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -221,7 +218,6 @@ export function EditAgentRuntimeDialog({
           </div>
           <SettingRow
             disabled={placementLocked}
-            icon={LaptopIcon}
             label={t(agentRuntimeMessages.computer)}
             onToggle={() => toggle("computer")}
             open={openRow === "computer"}
@@ -261,7 +257,6 @@ export function EditAgentRuntimeDialog({
           </SettingRow>
           <SettingRow
             disabled={placementLocked}
-            icon={CommandLineIcon}
             label={t(agentRuntimeMessages.runtime)}
             onToggle={() => toggle("runtime")}
             open={openRow === "runtime"}
@@ -307,7 +302,6 @@ export function EditAgentRuntimeDialog({
           </SettingRow>
           <SettingRow
             disabled={field === "reasoning"}
-            icon={SparklesIcon}
             label={t(agentRuntimeMessages.model)}
             onToggle={() => toggle("model")}
             open={openRow === "model"}
@@ -351,7 +345,7 @@ export function EditAgentRuntimeDialog({
           !unavailable &&
           localReady &&
           selection.modelOptions.length > 0 ? (
-            <p className="px-2.5 pb-1 pl-[52px] text-xs text-muted-foreground">
+            <p className="px-2.5 pb-1 text-xs text-muted-foreground">
               <RichMessage
                 message={createAgentMessages.manageModels}
                 tags={{ link: modelsLink }}
@@ -752,7 +746,6 @@ function Placeholder({ children }: { children: ReactNode }) {
 function SettingRow({
   children,
   disabled = false,
-  icon,
   label,
   onToggle,
   open,
@@ -760,7 +753,6 @@ function SettingRow({
 }: {
   children: ReactNode;
   disabled?: boolean;
-  icon: IconSvgElement;
   label: string;
   onToggle: () => void;
   open: boolean;
@@ -778,11 +770,6 @@ function SettingRow({
         onClick={onToggle}
         type="button"
       >
-        <span
-          className={`grid size-[30px] shrink-0 place-items-center rounded-md text-muted-foreground ${expanded ? "bg-background" : "bg-muted"}`}
-        >
-          <Icon icon={icon} />
-        </span>
         <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
         <span className="flex min-w-0 flex-1 items-center gap-1.5 font-medium text-foreground">
           {value}
@@ -795,7 +782,7 @@ function SettingRow({
         )}
       </button>
       {expanded ? (
-        <div className="pb-2 pl-[52px] pt-1" id={panelId}>
+        <div className="pb-2 pt-1" id={panelId}>
           {children}
         </div>
       ) : null}
@@ -917,7 +904,6 @@ function ReasoningRow({
   return (
     <SettingRow
       disabled={!available}
-      icon={Idea01Icon}
       label={t(agentRuntimeMessages.reasoning)}
       onToggle={onToggle}
       open={open}
