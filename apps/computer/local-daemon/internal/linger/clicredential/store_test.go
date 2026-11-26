@@ -12,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/simplexai-labs/linger/apps/computer/local-daemon/internal/platform/privatefs"
 )
 
 const testToken = "th_agent_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG"
@@ -70,10 +72,20 @@ func TestPrivateModesAndDirectories(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}
+	agentDirectory := filepath.Dir(installation.CredentialPath)
+	for _, directory := range []string{root, agentDirectory} {
+		if err := privatefs.CheckPath(directory, "directory", true); err != nil {
+			t.Fatalf("CheckPath %s: %v", directory, err)
+		}
+	}
+	for _, file := range []string{installation.CredentialPath, filepath.Join(agentDirectory, "state.json"), filepath.Join(agentDirectory, "profile.json")} {
+		if err := privatefs.CheckPath(file, "file", true); err != nil {
+			t.Fatalf("CheckPath %s: %v", file, err)
+		}
+	}
 	if runtimeSkipsPOSIXModes() {
 		return
 	}
-	agentDirectory := filepath.Dir(installation.CredentialPath)
 	for _, directory := range []string{root, agentDirectory} {
 		info, err := os.Stat(directory)
 		if err != nil {

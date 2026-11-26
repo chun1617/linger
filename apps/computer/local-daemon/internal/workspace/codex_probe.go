@@ -3,15 +3,17 @@ package workspace
 import (
 	"context"
 	"maps"
-	"os"
 	"path/filepath"
+	"sync"
 )
 
 // CodexProbeEnvironment keeps diagnostic state outside the selected source home.
 // The caller releases the private home after its owned subprocesses have stopped.
 // A probe that lists models passes the peers its models cache is seeded from;
-// nil seeds nothing.
-func CodexProbeEnvironment(ctx context.Context, environment map[string]string, version string, modelsCache *CodexModelsCachePeers) (map[string]string, func(), error) {
+// nil seeds nothing. When baseDir is non-empty, the temporary directory is
+// allocated inside baseDir via PrepareOperationTemp; otherwise it falls back to
+// the OS temp directory and protects it with privatefs.
+func CodexProbeEnvironment(ctx context.Context, environment map[string]string, version string, modelsCache *CodexModelsCachePeers, baseDir string) (map[string]string, func(), error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
@@ -19,11 +21,12 @@ func CodexProbeEnvironment(ctx context.Context, environment map[string]string, v
 	if err != nil {
 		return nil, nil, err
 	}
-	root, err := os.MkdirTemp("", "linger-codex-probe-")
+	root, removeRoot, err := PrivateTempRoot(baseDir, "linger-codex-probe-")
 	if err != nil {
 		return nil, nil, err
 	}
-	release := func() { _ = os.RemoveAll(root) }
+	var releaseOnce sync.Once
+	release := func() { releaseOnce.Do(removeRoot) }
 	home := filepath.Join(root, ".codex")
 	// Introspection starts no turn, so execution-only sandbox overrides are unused.
 	if _, err := PrepareCodexHome(home, CodexHomeOptions{

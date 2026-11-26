@@ -5,7 +5,6 @@
 package clicredential
 
 import (
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -312,28 +311,12 @@ func readProfile(agentDirectory string) (Profile, bool, error) {
 // writeAtomic publishes a complete owner-only file. The rename replaces the
 // previous content at the same path, and the directory sync makes it durable.
 func writeAtomic(directory, name string, content []byte) error {
-	var nonce [8]byte
-	if _, err := rand.Read(nonce[:]); err != nil {
-		return err
+	target := filepath.Join(directory, name)
+	if err := privatefs.ProtectFile(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("protect TeamHub CLI credential file: %w", err)
 	}
-	temporary := filepath.Join(directory, "."+name+"."+hex.EncodeToString(nonce[:])+".tmp")
-	file, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
+	if err := privatefs.WriteFile(target, content, false); err != nil {
 		return fmt.Errorf("write TeamHub CLI credential file: %w", err)
-	}
-	defer os.Remove(temporary)
-	_, err = file.Write(content)
-	if err == nil {
-		err = file.Sync()
-	}
-	if closeErr := file.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return fmt.Errorf("write TeamHub CLI credential file: %w", err)
-	}
-	if err := os.Rename(temporary, filepath.Join(directory, name)); err != nil {
-		return fmt.Errorf("publish TeamHub CLI credential file: %w", err)
 	}
 	return syncDirectory(directory)
 }
