@@ -950,7 +950,7 @@
     var(--app-floating-shadow);
 }
 
-.bn-root.room-document-blocknote__view {
+.bn-root[data-color-scheme].room-document-blocknote__view {
   --bn-colors-editor-text: var(--app-ink);
   --bn-colors-editor-background: transparent;
   --bn-colors-menu-text: var(--app-ink);

@@ -3,6 +3,7 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 
+import { setTheme } from "@/app/theme";
 import {
   createDocumentTestRuntime,
   seedRoomDocument,
@@ -155,6 +156,64 @@ describe("RoomDocumentBlockNoteEditor", () => {
           true,
         );
       }
+    } finally {
+      view.unmount();
+      queryClient.clear();
+      await session.destroy();
+    }
+  });
+
+  it("syncs BlockNoteView color scheme with live theme changes", async () => {
+    setTheme("light");
+    const runtime = createDocumentTestRuntime();
+    const doc = seedRoomDocument(runtime, "blocknote-theme-sync");
+    const session = await openLocalDocumentSession({
+      documentId: doc.id,
+      schemaVersion: 1,
+      stateHashVersion: 1,
+      user: { actorId: "human-jenny", name: "Jenny", color: "#336699" },
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const editorRef: { current: RoomDocumentEditor | null } = { current: null };
+
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <RoomDocumentBlockNoteEditor
+            canComment={false}
+            client={runtime.client}
+            currentActorId="human-jenny"
+            documentId={doc.id}
+            editable={true}
+            session={session}
+            surfaceEditorRef={editorRef}
+            tenantId="tenant-northstar"
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    try {
+      await waitFor(() => {
+        expect(editorRef.current?.domElement).toBeTruthy();
+      });
+
+      const bnRoot = view.container.querySelector(
+        ".bn-root.room-document-blocknote__view",
+      );
+      expect(bnRoot).toHaveAttribute("data-color-scheme", "light");
+
+      act(() => {
+        setTheme("dark");
+      });
+      expect(bnRoot).toHaveAttribute("data-color-scheme", "dark");
+
+      act(() => {
+        setTheme("light");
+      });
+      expect(bnRoot).toHaveAttribute("data-color-scheme", "light");
     } finally {
       view.unmount();
       queryClient.clear();

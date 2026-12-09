@@ -13,6 +13,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import { useCreateBlockNote } from "@blocknote/react";
 import { useMemo } from "react";
 import { createKnowledgeReadingExtension } from "./knowledge-reading-extension";
+import { useTheme } from "@/app/use-theme";
 import { documentEditorMessages } from "@/features/rooms/documents/document-editor.messages";
 import { roomDocumentCodeBlockSpec } from "@/features/rooms/documents/room-document-mermaid-code-block";
 import { useT } from "@/i18n/use-translation";
@@ -46,6 +47,7 @@ export function ReadOnlyBlockNoteDocument({
   resolveLink,
 }: ReadOnlyBlockNoteDocumentProps) {
   const t = useT();
+  const { resolvedTheme } = useTheme();
   const mediaOmitted = t(documentEditorMessages.embeddedMediaOmitted);
   const initialContent = useMemo(
     () =>
@@ -107,7 +109,7 @@ export function ReadOnlyBlockNoteDocument({
         sideMenu={false}
         slashMenu={false}
         tableHandles={false}
-        theme="light"
+        theme={resolvedTheme}
       />
     </article>
   );

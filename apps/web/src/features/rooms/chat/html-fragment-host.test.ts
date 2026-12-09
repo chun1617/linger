@@ -141,6 +141,18 @@ describe("fragment theme", () => {
     expect(html).toContain("--color-text-primary: #222222;");
     expect(html).toContain("color-scheme: light;");
     expect(html).toContain("font-family: var(--font-sans);");
+
+    const darkHtml = hostedFragmentDocument(
+      "<p>chart</p>",
+      {
+        ...defaultFragmentTheme,
+        "--color-background-primary": "#2b2b2a",
+      },
+      "",
+      "dark",
+    );
+    expect(darkHtml).toContain("--color-background-primary: #2b2b2a;");
+    expect(darkHtml).toContain("color-scheme: dark;");
   });
 
   it("keeps a value from closing its declaration or the style element", () => {

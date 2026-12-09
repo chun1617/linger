@@ -2,6 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      (function () {
+        var t = null;
+        try {
+          t = localStorage.getItem("linger.theme");
+        } catch {}
+        var r =
+          t === "light" || t === "dark"
+            ? t
+            : typeof window.matchMedia === "function" &&
+                window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        document.documentElement.dataset.theme = r;
+      })();
+    </script>
     <meta
       name="description"
       content="Linger: where people and agents work together in Rooms"

@@ -1,3 +1,5 @@
+import type { ResolvedTheme } from "@/app/theme";
+
 export const htmlFragmentSizeMessageType = "linger-html-fragment-size";
 
 function fragmentSizeReporterScript() {
@@ -197,9 +199,13 @@ export function appFontFaces(root: Document = document): string {
   return faces.join("\n");
 }
 
-function fragmentThemeDeclarations(theme: FragmentTheme): string {
+function fragmentThemeDeclarations(
+  theme: FragmentTheme,
+  colorScheme: ResolvedTheme = "light",
+): string {
+  const scheme = colorScheme === "dark" ? "dark" : "light";
   return [
-    "      color-scheme: light;",
+    `      color-scheme: ${scheme};`,
     ...Object.entries(theme).map(
       // A value never closes the declaration or the style element.
       ([name, value]) => `      ${name}: ${value.replace(/[;{}<>]/g, "")};`,
@@ -212,6 +218,7 @@ export function wrapHtmlFragment(
   presentationHead = "",
   theme: FragmentTheme = defaultFragmentTheme,
   fontFaces = "",
+  colorScheme: ResolvedTheme = "light",
 ): string {
   const widget = body.trim();
   return `<!DOCTYPE html>
@@ -223,7 +230,7 @@ export function wrapHtmlFragment(
   ${fontFaces ? `<style>${fontFaces}</style>` : ""}
   <style>
     :root {
-${fragmentThemeDeclarations(theme)}
+${fragmentThemeDeclarations(theme, colorScheme)}
     }
     button, input, select, textarea {
       font: inherit;
@@ -317,6 +324,7 @@ export function hostedFragmentDocument(
   body: string,
   theme: FragmentTheme = defaultFragmentTheme,
   fontFaces = "",
+  colorScheme: ResolvedTheme = "light",
 ): string {
   const trimmed = body.trim();
   if (
@@ -332,9 +340,16 @@ export function hostedFragmentDocument(
       documentParts.presentationHead,
       theme,
       fontFaces,
+      colorScheme,
     );
   }
-  return wrapHtmlFragment(extractWidgetBody(body), "", theme, fontFaces);
+  return wrapHtmlFragment(
+    extractWidgetBody(body),
+    "",
+    theme,
+    fontFaces,
+    colorScheme,
+  );
 }
 
 export function fragmentDownloadFileName(title: string, html: string): string {

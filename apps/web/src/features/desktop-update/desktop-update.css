@@ -538,6 +538,164 @@
   cursor: default;
 }
 
+:root[data-theme="dark"] .linger-upd-orb {
+  background: linear-gradient(
+    180deg,
+    hsl(60 1% 24%) 0%,
+    hsl(var(--town-card)) 100%
+  );
+  color: hsl(var(--town-foreground));
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.12),
+    0 0 0 0.5px rgba(255, 255, 255, 0.14),
+    0 2px 6px rgba(0, 0, 0, 0.36);
+}
+
+:root[data-theme="dark"] .linger-upd-orb:hover {
+  background: linear-gradient(180deg, hsl(60 1% 27%) 0%, hsl(60 1% 20%) 100%);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.16),
+    0 0 0 0.5px rgba(255, 255, 255, 0.2),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="dark"] .linger-upd-orb:focus-visible,
+:root[data-theme="dark"] .linger-upd-close:focus-visible,
+:root[data-theme="dark"] .linger-upd-btn:focus-visible {
+  outline-color: hsl(var(--town-foreground) / 0.5);
+}
+
+:root[data-theme="dark"] .linger-upd-orb-ring-track {
+  stroke: hsl(var(--town-foreground) / 0.16);
+}
+
+:root[data-theme="dark"] .linger-upd-orb-tooltip {
+  background: hsl(var(--town-popover) / 0.94);
+  color: hsl(var(--town-foreground));
+  box-shadow: var(--town-shadow-md);
+}
+
+:root[data-theme="dark"] .app-dialog.linger-upd-sheet {
+  background: linear-gradient(
+    180deg,
+    hsl(60 1% 19% / 0.96) 0%,
+    hsl(var(--town-card) / 0.96) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    var(--town-shadow-xl);
+  color: hsl(var(--town-foreground));
+}
+
+:root[data-theme="dark"] .app-dialog.linger-upd-sheet::backdrop {
+  background: hsl(0 0% 0% / 0.62);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+
+:root[data-theme="dark"] .linger-upd-close {
+  background: hsl(var(--town-foreground) / 0.07);
+  color: hsl(var(--town-muted-foreground));
+}
+
+:root[data-theme="dark"] .linger-upd-close:hover {
+  background: hsl(var(--town-foreground) / 0.13);
+  color: hsl(var(--town-foreground));
+}
+
+:root[data-theme="dark"] .linger-upd-icon-wrap {
+  box-shadow:
+    0 10px 22px -6px rgba(0, 0, 0, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.35),
+    0 0 0 0.5px rgba(255, 255, 255, 0.14);
+}
+
+:root[data-theme="dark"] .linger-upd-icon-badge {
+  background: hsl(60 1% 22%);
+  box-shadow:
+    0 0 0 0.5px rgba(255, 255, 255, 0.14),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme="dark"] .linger-upd-title,
+:root[data-theme="dark"] .linger-upd-dl-label,
+:root[data-theme="dark"] .linger-upd-notes-list li strong {
+  color: hsl(var(--town-foreground));
+}
+
+:root[data-theme="dark"] .linger-upd-sub,
+:root[data-theme="dark"] .linger-upd-dl-pct,
+:root[data-theme="dark"] .linger-upd-meta {
+  color: hsl(var(--town-muted-foreground));
+}
+
+:root[data-theme="dark"] .linger-upd-group {
+  background: hsl(60 1% 20.5%);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.07),
+    0 0 0 0.5px rgba(255, 255, 255, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-theme="dark"] .linger-upd-dl-row {
+  border-bottom-color: hsl(var(--town-foreground) / 0.08);
+  background: linear-gradient(180deg, hsl(60 1% 22%) 0%, hsl(60 1% 20.5%) 100%);
+}
+
+:root[data-theme="dark"] .linger-upd-track {
+  background: hsl(var(--town-foreground) / 0.12);
+}
+
+:root[data-theme="dark"] .linger-upd-fill {
+  background: hsl(var(--town-primary));
+}
+
+:root[data-theme="dark"] .linger-upd-notes-lead,
+:root[data-theme="dark"] .linger-upd-notes-list li {
+  color: hsl(var(--town-secondary-foreground) / 0.88);
+}
+
+:root[data-theme="dark"] .linger-upd-notes-list li::before {
+  background: hsl(var(--town-foreground) / 0.35);
+}
+
+:root[data-theme="dark"] .linger-upd-err-footnote {
+  color: hsl(var(--town-destructive));
+}
+
+:root[data-theme="dark"] .linger-upd-btn-white {
+  background: hsl(var(--town-secondary));
+  color: hsl(var(--town-foreground));
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.08),
+    0 0 0 0.5px rgba(255, 255, 255, 0.1),
+    0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+:root[data-theme="dark"] .linger-upd-btn-white:hover {
+  background: hsl(60 1% 26%);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.11),
+    0 0 0 0.5px rgba(255, 255, 255, 0.15),
+    0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-theme="dark"] .linger-upd-btn-primary {
+  background: hsl(var(--town-primary));
+  color: hsl(var(--town-primary-foreground));
+  box-shadow: var(--town-shadow-button);
+}
+
+:root[data-theme="dark"] .linger-upd-btn-primary:hover:not(:disabled) {
+  background: hsl(var(--town-primary) / 0.9);
+}
+
+:root[data-theme="dark"] .linger-upd-btn-primary:disabled {
+  background: hsl(var(--town-foreground) / 0.09);
+  color: hsl(var(--town-muted-foreground));
+  box-shadow: none;
+}
+
 @keyframes linger-upd-backdrop-in {
   from {
     opacity: 0;

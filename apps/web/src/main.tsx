@@ -16,6 +16,7 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/roboto-slab";
 import "@/app/globals.css";
 import { loadHanFont } from "@/app/han-font";
+import { restoreTheme } from "@/app/theme";
 import { installVitePreloadRecovery } from "@/app/vite-preload-recovery";
 import { DesktopConnectorReturn } from "@/features/apps/desktop-connector-return";
 import { trySilentDesktopLocalSignIn } from "@/features/auth/desktop-local-account";
@@ -29,6 +30,7 @@ import { useT } from "@/i18n/use-translation";
 
 installVitePreloadRecovery({ buildId: import.meta.url });
 markDesktopShell();
+restoreTheme();
 loadHanFont(navigator.languages);
 
 const rootElement = document.getElementById("root");

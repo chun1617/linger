@@ -44,6 +44,60 @@
     0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
 }
 
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --town-background: 60 2% 11%;
+  --town-foreground: 60 5% 96%;
+  --town-card: 60 1% 17%;
+  --town-popover: 60 1% 17%;
+  --town-primary: 60 5% 96%;
+  --town-primary-foreground: 60 2% 11%;
+  --town-secondary: 60 1% 22%;
+  --town-secondary-foreground: 60 4% 90%;
+  --town-muted: 60 1% 20%;
+  --town-muted-foreground: 60 2% 63%;
+  --town-accent: 60 1% 22%;
+  --town-accent-foreground: 60 5% 96%;
+  --town-destructive: 4 74% 55%;
+  --town-destructive-foreground: 0 0% 100%;
+  --town-info: 204 87% 53%;
+  --town-success: 98 48% 45%;
+  --town-warning: 37 100% 50%;
+  --town-border: 60 1% 25%;
+  --town-border-hover: 60 1% 32%;
+  --town-border-heavy: 60 4% 85%;
+  --town-input: 60 1% 25%;
+  --town-input-hover: 60 1% 32%;
+  --town-sidebar: 60 2% 13%;
+  --town-sidebar-foreground: 60 5% 96%;
+  --town-sidebar-muted: 60 1% 18%;
+  --town-sidebar-border: 60 1% 22%;
+  --town-highlight: 204 87% 53%;
+  --town-button-accent: 205 70% 50%;
+  --town-comment-amber: 45 93% 55%;
+  --town-send: 221 97% 60%;
+  --town-send-hover: 225 84% 56%;
+  --town-shadow-outline: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --town-shadow-sm:
+    0 0 0 1px rgba(255, 255, 255, 0.06), 0 1px 3px rgba(0, 0, 0, 0.3),
+    0 0 1px rgba(0, 0, 0, 0.3);
+  --town-shadow-md:
+    0 0 0 1px rgba(255, 255, 255, 0.06), 0 2px 8px rgba(0, 0, 0, 0.35),
+    0 0 2px rgba(0, 0, 0, 0.3);
+  --town-shadow-lg:
+    0 0 0 1px rgba(255, 255, 255, 0.06), 0 4px 16px rgba(0, 0, 0, 0.4),
+    0 2px 6px -2px rgba(0, 0, 0, 0.35);
+  --town-shadow-xl:
+    0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 32px rgba(0, 0, 0, 0.45),
+    0 2px 8px -4px rgba(0, 0, 0, 0.35);
+  --town-shadow-button:
+    0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
+  --app-overlay: hsl(0 0% 0% / 0.55);
+  --chat-own-bubble-bg: hsl(60 1% 28%);
+  --chat-own-bubble-text: hsl(var(--town-foreground));
+  --chat-card-shadow: 0 1px 2px rgb(0 0 0 / 28%), 0 4px 14px rgb(0 0 0 / 35%);
+}
+
 :root {
   --app-canvas: hsl(var(--town-background));
   --app-surface: hsl(var(--town-card));

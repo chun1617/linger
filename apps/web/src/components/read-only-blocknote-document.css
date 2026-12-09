@@ -102,7 +102,7 @@
   }
 }
 
-.bn-root.read-only-blocknote-document__view {
+.bn-root[data-color-scheme].read-only-blocknote-document__view {
   --bn-colors-editor-text: var(--app-ink);
   --bn-colors-editor-background: transparent;
   --bn-colors-menu-text: var(--app-ink);

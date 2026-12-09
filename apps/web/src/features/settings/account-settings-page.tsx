@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useParams } from "react-router";
 
 import { useDesktopLocalWorkspaceState } from "@/app/desktop-shell";
+import { isTheme, setTheme, THEMES } from "@/app/theme";
+import { useTheme } from "@/app/use-theme";
 import { Icon } from "@/components/ui/icon";
 import { Select, SelectItem } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,8 +41,15 @@ import { ChangePasswordDialog } from "./change-password-dialog";
 import { SettingsPageHeading } from "./settings-page-heading";
 import { settingsMessages } from "./settings.messages";
 
+const THEME_LABELS = {
+  light: settingsMessages.themeLight,
+  dark: settingsMessages.themeDark,
+  system: settingsMessages.themeSystem,
+} as const;
+
 function GeneralPreferencesSection() {
   const { language, t } = useTranslation();
+  const { theme } = useTheme();
   const [failed, setFailed] = useState(false);
   const [switching, setSwitching] = useState(false);
 
@@ -51,6 +60,11 @@ function GeneralPreferencesSection() {
     setLanguage(value)
       .catch(() => setFailed(true))
       .finally(() => setSwitching(false));
+  }
+
+  function chooseTheme(value: string) {
+    if (!isTheme(value) || value === theme) return;
+    setTheme(value);
   }
 
   return (
@@ -87,6 +101,33 @@ function GeneralPreferencesSection() {
               {t(settingsMessages.languageUnavailable)}
             </p>
           ) : null}
+        </div>
+        <div className="px-5 py-3.5">
+          <div className="flex min-h-9 flex-col justify-center gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p
+                className="text-sm font-medium text-foreground"
+                id="color-theme"
+              >
+                {t(settingsMessages.colorTheme)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t(settingsMessages.colorThemeHint)}
+              </p>
+            </div>
+            <Select
+              aria-label={t(settingsMessages.colorTheme)}
+              className="h-9 w-full shrink-0 rounded-lg border border-border bg-card shadow-2xs hover:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring aria-expanded:border-ring aria-expanded:ring-2 aria-expanded:ring-ring sm:w-44"
+              onValueChange={chooseTheme}
+              value={theme}
+            >
+              {THEMES.map((candidate) => (
+                <SelectItem key={candidate} value={candidate}>
+                  {t(THEME_LABELS[candidate])}
+                </SelectItem>
+              ))}
+            </Select>
+          </div>
         </div>
         <DesktopPreventSleep
           hint={null}

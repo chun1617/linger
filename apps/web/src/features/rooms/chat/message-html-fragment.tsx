@@ -6,6 +6,7 @@ import {
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useTheme } from "@/app/use-theme";
 import { Icon } from "@/components/ui/icon";
 
 import { commonMessages } from "@/i18n/common.messages";
@@ -45,10 +46,17 @@ export function MessageHtmlFragment({
   html: string;
   title: string;
 }) {
+  const { resolvedTheme } = useTheme();
   // The fragment takes the app's theme values, so its colors and font match.
   const source = useMemo(
-    () => hostedFragmentDocument(html, currentFragmentTheme(), appFontFaces()),
-    [html],
+    () =>
+      hostedFragmentDocument(
+        html,
+        currentFragmentTheme(),
+        appFontFaces(),
+        resolvedTheme,
+      ),
+    [html, resolvedTheme],
   );
   return <HtmlFragmentFrame source={source} title={title} widgetHtml={html} />;
 }

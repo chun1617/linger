@@ -46,6 +46,11 @@
     "loadingContent": "正在加载内容",
     "interfaceLanguage": "界面语言",
     "languageUnavailable": "无法加载这种语言，请检查网络后重试。",
+    "colorTheme": "外观主题",
+    "colorThemeHint": "选择 Linger 在当前设备上的显示外观。",
+    "themeLight": "浅色",
+    "themeDark": "深色",
+    "themeSystem": "跟随系统",
     "saveDiagnostics": "保存诊断信息…",
     "saveDiagnosticsFailed": "无法保存诊断信息，请重试。"
   },

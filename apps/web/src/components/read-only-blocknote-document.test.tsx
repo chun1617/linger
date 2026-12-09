@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setTheme } from "@/app/theme";
 import { ReadOnlyBlockNoteDocument } from "./read-only-blocknote-document";
 import { serveMermaidRuntime } from "@/test/mermaid-runtime";
 
@@ -218,5 +219,30 @@ describe("ReadOnlyBlockNoteDocument", () => {
         exact: false,
       }),
     ).toBeVisible();
+  });
+
+  it("syncs BlockNoteView color scheme with live theme changes", () => {
+    setTheme("light");
+    const view = render(
+      <ReadOnlyBlockNoteDocument
+        ariaLabel="Themed document"
+        markdown="# Hello"
+      />,
+    );
+
+    const bnRoot = view.container.querySelector(
+      ".bn-root.read-only-blocknote-document__view",
+    );
+    expect(bnRoot).toHaveAttribute("data-color-scheme", "light");
+
+    act(() => {
+      setTheme("dark");
+    });
+    expect(bnRoot).toHaveAttribute("data-color-scheme", "dark");
+
+    act(() => {
+      setTheme("light");
+    });
+    expect(bnRoot).toHaveAttribute("data-color-scheme", "light");
   });
 });

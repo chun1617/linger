@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { restoreTheme, setTheme, THEME_STORAGE_KEY } from "@/app/theme";
 import { defineGlobalProperty } from "@/test/global-properties";
 
 import {
@@ -136,5 +137,113 @@ describe("MessageHtmlFragment", () => {
         '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
       ),
     ).toBe("Architecture-diagram.svg");
+  });
+
+  it("reflects initial dark theme and updates iframe srcdoc on live theme switches", () => {
+    const styleSheet = document.createElement("style");
+    styleSheet.textContent = `
+      :root {
+        --app-ink: #1a1a17;
+        --app-surface: #ffffff;
+      }
+      :root[data-theme="dark"] {
+        --app-ink: #f5f5f4;
+        --app-surface: #2b2b2a;
+      }
+    `;
+    document.head.append(styleSheet);
+
+    setTheme("dark");
+    render(
+      <MessageHtmlFragment
+        html={"<div class='card'>Live themed widget</div>"}
+        title="Themed widget"
+      />,
+    );
+
+    const frame = screen.getByTitle("Themed widget");
+    expect(frame.getAttribute("srcdoc")).toContain("color-scheme: dark;");
+    expect(frame.getAttribute("srcdoc")).toContain(
+      "--color-background-primary: #2b2b2a;",
+    );
+    expect(frame.getAttribute("srcdoc")).toContain(
+      "--color-text-primary: #f5f5f4;",
+    );
+
+    act(() => {
+      setTheme("light");
+    });
+
+    expect(frame.getAttribute("srcdoc")).toContain("color-scheme: light;");
+    expect(frame.getAttribute("srcdoc")).toContain(
+      "--color-background-primary: #ffffff;",
+    );
+    expect(frame.getAttribute("srcdoc")).toContain(
+      "--color-text-primary: #1a1a17;",
+    );
+
+    act(() => {
+      setTheme("dark");
+    });
+
+    expect(frame.getAttribute("srcdoc")).toContain("color-scheme: dark;");
+    expect(frame.getAttribute("srcdoc")).toContain(
+      "--color-background-primary: #2b2b2a;",
+    );
+
+    // Follow OS prefers-color-scheme flips under "system" and cross-tab storage events.
+    let systemDark = false;
+    const mediaListeners = new Set<() => void>();
+    const mediaQueryList: MediaQueryList = {
+      addEventListener: (
+        _type: string,
+        listener: EventListenerOrEventListenerObject,
+      ) => {
+        if (typeof listener === "function")
+          mediaListeners.add(listener as () => void);
+      },
+      addListener: () => undefined,
+      dispatchEvent: () => true,
+      get matches() {
+        return systemDark;
+      },
+      media: "(prefers-color-scheme: dark)",
+      onchange: null,
+      removeEventListener: (
+        _type: string,
+        listener: EventListenerOrEventListenerObject,
+      ) => {
+        if (typeof listener === "function")
+          mediaListeners.delete(listener as () => void);
+      },
+      removeListener: () => undefined,
+    };
+    defineGlobalProperty(window, "matchMedia", {
+      configurable: true,
+      value: () => mediaQueryList,
+    });
+
+    act(() => {
+      localStorage.removeItem(THEME_STORAGE_KEY);
+      restoreTheme();
+    });
+    expect(frame.getAttribute("srcdoc")).toContain("color-scheme: light;");
+
+    act(() => {
+      systemDark = true;
+      for (const listener of mediaListeners) listener();
+    });
+    expect(frame.getAttribute("srcdoc")).toContain("color-scheme: dark;");
+
+    act(() => {
+      localStorage.setItem(THEME_STORAGE_KEY, "light");
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: THEME_STORAGE_KEY,
+          newValue: "light",
+        }),
+      );
+    });
+    expect(frame.getAttribute("srcdoc")).toContain("color-scheme: light;");
   });
 });

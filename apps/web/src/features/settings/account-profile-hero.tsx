@@ -164,10 +164,11 @@ export function AccountProfileHero({
         />
         <div className="absolute right-3.5 top-3">
           <Button
-            className="border border-foreground/10 bg-card/88 text-foreground shadow-xs backdrop-blur-md hover:bg-card"
+            className="backdrop-blur-md"
             disabled={busy}
             onClick={() => backgroundInput.current?.click()}
             size="compact"
+            tone="surface"
           >
             <Icon icon={Camera01Icon} size={14} />
             {t(accountSettingsMessages.changeCover)}
@@ -278,7 +279,7 @@ export function AccountProfileHero({
                   </span>
                 </Button>
               ) : null}
-              <Button className="bg-card" onClick={onChangeAccountClick}>
+              <Button onClick={onChangeAccountClick} tone="surface">
                 {t(accountSettingsMessages.changeAccount)}
               </Button>
             </div>
@@ -297,7 +298,7 @@ export function AccountProfileHero({
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <Button className="bg-card" onClick={onChangePasswordClick}>
+              <Button onClick={onChangePasswordClick} tone="surface">
                 {t(accountSettingsMessages.changePassword)}
               </Button>
             </div>

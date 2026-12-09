@@ -540,6 +540,13 @@ computer` group. An absent model is downloadable unless the Computer refuses
   `--color-app-*` roles such as `text-app-ink`) instead of hex arbitrary values;
   when no token fits, add one to `src/app/visual-theme.css` and the
   `@theme inline` block in `src/app/globals.css`.
+- Theme: `src/app/theme.ts` and `src/app/use-theme.ts` manage the device-local
+  `light` / `dark` / `system` preference (`localStorage["linger.theme"]`,
+  defaulting to `system`), resolving `document.documentElement.dataset.theme`
+  to `"light"` or `"dark"` and syncing system `prefers-color-scheme` changes
+  and cross-tab `storage` events. An inline script in `index.html` applies
+  `data-theme` before first paint to prevent a light flash, and
+  `:root[data-theme="dark"]` tokens live in `src/app/visual-theme.css`.
 - Input hints use `--app-placeholder` / `text-app-placeholder` across native
   fields, chat composers, select prompts, and editable empty states. Keep
   entered text and adjacent labels on their own text tokens.

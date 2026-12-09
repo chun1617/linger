@@ -18,6 +18,11 @@ export const settingsMessages = defineMessages("settings", {
   interfaceLanguage: "Interface language",
   languageUnavailable:
     "That language could not be loaded. Check your connection and try again.",
+  colorTheme: "Color theme",
+  colorThemeHint: "Choose how Linger looks on this device.",
+  themeLight: "Light",
+  themeDark: "Dark",
+  themeSystem: "System",
   saveDiagnostics: "Save diagnostics…",
   saveDiagnosticsFailed: "Diagnostics could not be saved. Try again.",
 });
